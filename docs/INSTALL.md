@@ -3,7 +3,7 @@
 ZIP を展開するだけで使えます。インストーラーはありません。管理者権限、追加のソフト、ネットワーク接続（ダウンロード後）は要りません。
 
 - 対象: Windows 11 x64
-- 配布物: `carat-v0.1-windows-x64.zip`（約 3.4 MB。Release `v0.1.0-dev.3` に付いているもの）
+- 配布物: [`carat-v0.1-windows-x64.zip`](https://github.com/onecarat-labs/carat-release/releases/download/v0.1.0-dev.3/carat-v0.1-windows-x64.zip)（約 3.4 MB。Release [`v0.1.0-dev.3`](https://github.com/onecarat-labs/carat-release/releases/tag/v0.1.0-dev.3) に付いているもの）
 - SHA-256: `59c226c9db62dceb9bd56ae69d4888d79a556b23297151fb08dbd7aeb9ca46e9`
 
 > **無保証です。** Carat は現状のまま提供され、利用によって生じた損害（データの消失や誤った処理の結果を含む）について、発行者は責任を負いません。詳しくは [README の「免責」](../README.md#免責) と、ZIP に入っている `LICENSE.txt` を読んでください。
@@ -12,9 +12,13 @@ ZIP を展開するだけで使えます。インストーラーはありませ�
 
 ## 1. ダウンロード
 
-このリポジトリの **Releases** のページの `v0.1.0-dev.3` から `carat-v0.1-windows-x64.zip` をダウンロードします。
+次のリンクから `carat-v0.1-windows-x64.zip` をダウンロードします。
 
-あわせて、例のプログラムを使うために、リポジトリの **Code → Download ZIP** でリポジトリ一式もダウンロードして展開しておきます（`git clone` でも構いません）。以下では、展開した場所を `C:\carat-repo` と書きます。
+- **[carat-v0.1-windows-x64.zip をダウンロード](https://github.com/onecarat-labs/carat-release/releases/download/v0.1.0-dev.3/carat-v0.1-windows-x64.zip)**
+
+同じファイルは、[Release `v0.1.0-dev.3` のページ](https://github.com/onecarat-labs/carat-release/releases/tag/v0.1.0-dev.3) の Assets にもあります。
+
+あわせて、例のプログラムを使うために、[リポジトリ一式の ZIP](https://github.com/onecarat-labs/carat-release/archive/refs/heads/main.zip)（リポジトリのページの **Code → Download ZIP** と同じもの）もダウンロードして展開しておきます（`git clone` でも構いません）。以下では、展開した場所を `C:\carat-repo` と書きます。
 
 ## 2. ファイルの確認
 

@@ -26,6 +26,9 @@ AI にプログラムを書かせ、人が内容と権限を確かめて実行�
 
 **[docs/INSTALL.md](docs/INSTALL.md)** に、ダウンロードから最初のプログラムの実行までを順に書いてあります。インストーラーはなく、ZIP を展開するだけです。管理者権限は要りません。
 
+- 配布用の ZIP: **[carat-v0.1-windows-x64.zip](https://github.com/onecarat-labs/carat-release/releases/download/v0.1.0-dev.3/carat-v0.1-windows-x64.zip)**（`v0.1.0-dev.3`、約 3.4 MB）
+- Release のページ: [v0.1.0-dev.3](https://github.com/onecarat-labs/carat-release/releases/tag/v0.1.0-dev.3)（[すべての Release](https://github.com/onecarat-labs/carat-release/releases)）
+
 ## AI にプログラムを書かせる
 
 AI（Claude などのコーディングエージェント）には、まず **[docs/CARAT_FOR_AI.md](docs/CARAT_FOR_AI.md)** を読ませてください。そこから必要な資料をたどれます。エージェント向けの入口は [AGENTS.md](AGENTS.md) です。
@@ -70,7 +73,7 @@ FILE.WRITE("out/total.txt", f"合計: {total:,}円\n", overwrite=True)
 | `examples/`、`samples/` | プログラムの例 |
 | `tools/` | 資料と第三者ライセンス表示を生成する道具 |
 
-配布用の ZIP は、このリポジトリの Releases にあります。変更の内容は [CHANGELOG.md](CHANGELOG.md)、不具合の報告や修正の提案については [CONTRIBUTING.md](CONTRIBUTING.md) を見てください。
+配布用の ZIP は、このリポジトリの [Releases](https://github.com/onecarat-labs/carat-release/releases) にあります。変更の内容は [CHANGELOG.md](CHANGELOG.md)、不具合の報告や修正の提案については [CONTRIBUTING.md](CONTRIBUTING.md) を見てください。
 
 ## ライセンス
 
