@@ -1,0 +1,12 @@
+[package]
+name = "carat-schema"
+description = "Offline JSON Schema subset validator used for Carat API arguments, manifests and Skill schemas."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json = { workspace = true }
+regex = { workspace = true }

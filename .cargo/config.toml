@@ -1,0 +1,5 @@
+# The C runtime is linked into the executables, so that a distribution needs no
+# Visual C++ redistributable (VCRUNTIME140.dll) on the computer it is installed on
+# (a clean Windows 11 x64 without additional software).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

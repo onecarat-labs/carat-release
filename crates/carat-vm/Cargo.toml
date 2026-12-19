@@ -1,0 +1,13 @@
+[package]
+name = "carat-vm"
+description = "Carat evaluator: values, exceptions, limits, built-ins and pure standard modules (OS-independent)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+carat-core = { workspace = true }
+indexmap = { workspace = true }
+regex = { workspace = true }

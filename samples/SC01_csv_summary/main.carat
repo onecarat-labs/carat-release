@@ -1,0 +1,61 @@
+# SC01: 複数の月次売上CSVを集計し、ローカルAIで要約して保存する
+import csv
+import json
+import path
+
+REPORT_DIR = "reports"
+OUTPUT_DIR = "output"
+
+
+def load_month(file_path: str) -> list:
+    text = FILE.READ(file_path, encoding="cp932")
+    rows = csv.parse_dicts(text)
+    for row in rows:
+        row["金額"] = int(row["数量"]) * int(row["単価"])
+    return rows
+
+
+def add_total(totals: dict, key: str, amount: int) -> None:
+    totals[key] = totals.get(key, 0) + amount
+
+
+def aggregate(files: list[str]) -> dict:
+    by_month = {}
+    by_product = {}
+    skipped = []
+    for file_path in files:
+        month = path.stem(file_path)
+        try:
+            rows = load_month(file_path)
+        except ValueError as e:
+            skipped.append({"file": file_path, "reason": e.message})
+            continue
+        for row in rows:
+            add_total(by_month, month, row["金額"])
+            add_total(by_product, row["商品"], row["金額"])
+    return {"by_month": by_month, "by_product": by_product, "skipped": skipped}
+
+
+files = FILE.LIST(REPORT_DIR, pattern="*.csv")
+if len(files) == 0:
+    print("集計対象のCSVがありません")
+    RUNTIME.EXIT(2)
+
+result = aggregate(files)
+grand_total = sum(result["by_month"].values())
+lines = [f"{month}: {amount:,}円" for month, amount in result["by_month"].items()]
+ranking = sorted(result["by_product"].items(), by=1, reverse=True)
+lines.append("商品別: " + "、".join([f"{name} {amount:,}円" for name, amount in ranking]))
+report = "\n".join(lines)
+
+DIR.CREATE(OUTPUT_DIR)
+FILE.WRITE(path.join(OUTPUT_DIR, "aggregate.json"), json.dumps(result, ensure_ascii=False, indent=2))
+
+try:
+    summary = AI.SUMMARIZE(report, max_chars=300, instruction="売上の傾向を日本語で3文以内にまとめる")
+except ModelError as e:
+    print(f"AI要約に失敗しました（{e.code}）。集計結果だけを保存しました")
+    RUNTIME.EXIT(3)
+
+FILE.WRITE(path.join(OUTPUT_DIR, "summary.txt"), f"売上合計: {grand_total:,}円\n{report}\n\n要約:\n{summary}\n")
+print("summary saved")

@@ -1,0 +1,20 @@
+# Carat program manifest. Its form is defined by api/manifest.schema.json.
+[program]
+id = "onecarat.samples.SC03_ai_skill"
+version = "0.1.0"
+language = "0.1"
+entry = "main.carat"
+publisher = "Onecarat samples"
+description = "依頼文からAIが登録済みSkillを候補の中で選び、検証して実行する"
+
+[capabilities]
+requested = ["fs.read", "ai.local", "skill.read", "skill.execute"]
+
+[ai]
+# Replace with a model id registered on this machine. Never downloaded automatically.
+models = ["sample-chat-main"]
+default_model = "sample-chat-main"
+
+[skills]
+# Both Skills are in ./skills and must be registered first: `carat skill register samples/SC03_ai_skill/skills/<name>`
+allow = ["text.wordcount", "text.find_dates"]

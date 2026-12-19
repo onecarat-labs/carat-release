@@ -1,0 +1,37 @@
+# Carat Skill manifest. Its form is defined by api/skill_manifest.schema.json.
+id = "text.wordcount"
+version = "0.1.0"
+kind = "carat"
+description = "テキストの文字数と行数を数える"
+capabilities = []
+side_effect = "read_only"
+idempotency = "verified"
+cancel_mode = "none"
+timeout_seconds = 10
+tested = true
+
+[carat]
+module = "skill.carat"
+function = "run"
+
+[input_schema]
+type = "object"
+required = ["text"]
+additionalProperties = false
+
+[input_schema.properties.text]
+type = "string"
+maxLength = 1000000
+
+[output_schema]
+type = "object"
+required = ["chars", "lines"]
+additionalProperties = false
+
+[output_schema.properties.chars]
+type = "integer"
+minimum = 0
+
+[output_schema.properties.lines]
+type = "integer"
+minimum = 0

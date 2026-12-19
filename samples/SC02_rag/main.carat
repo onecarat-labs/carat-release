@@ -1,0 +1,53 @@
+# SC02: 社内文書を知識ベースへ取り込み、出典つきで質問に答える
+KB = "handbook"
+DOC_DIR = "docs"
+DEFAULT_QUESTION = "有給休暇の申請期限はいつまでですか"
+
+
+def choose_method() -> str:
+    # 埋め込み対応モデルが登録されていなければ、文字n-gram検索を明示的に選ぶ
+    for model in AI.MODELS():
+        if "embed" in model["capabilities"]:
+            return "embedding"
+    return "ngram"
+
+
+def list_sources(hits: list) -> str:
+    seen = []
+    for hit in hits:
+        if hit["source"] not in seen:
+            seen.append(hit["source"])
+    return "、".join(seen)
+
+
+files = FILE.LIST(DOC_DIR, pattern="*.md")
+if len(files) == 0:
+    print("取り込む文書がありません")
+    RUNTIME.EXIT(2)
+
+method = choose_method()
+info = AI.KNOWLEDGE(files, kb=KB, mode="replace", method=method)
+print(f"索引: {info['indexed']}件 / 方式: {info['method']}")
+
+args = RUNTIME.ARGS()
+question = args[0] if len(args) > 0 else DEFAULT_QUESTION
+print("質問: " + question)
+
+hits = AI.SEARCH(question, kb=KB, limit=3)
+if len(hits) == 0:
+    print("該当する記載が見つかりませんでした")
+    RUNTIME.EXIT(0)
+
+context = "\n\n".join([f"[{hit['source']}]\n{hit['text']}" for hit in hits])
+try:
+    answer = AI.ASK(
+        "参考資料だけを根拠に、質問へ日本語で簡潔に答えてください。"
+        "資料に書かれていない場合は「記載なし」と答えてください。\n質問: " + question,
+        context=context,
+    )
+except ModelError as e:
+    print(f"回答を生成できませんでした（{e.code}）。該当箇所だけを表示します")
+    answer = hits[0]["text"]
+
+print("回答: " + answer)
+print("出典: " + list_sources(hits))

@@ -1,0 +1,62 @@
+# 議事録フォルダの各ファイルを要約して、1つのレポートにまとめる
+import json
+import path
+from time import now
+
+出力先: str = "out/report.md"
+総数 = 0
+
+
+def load_notes(folder: str, limit: int = 20) -> list[dict[str, str]]:
+    notes = []
+    names = [n for n in DIR.LIST(folder) if n.endswith(".txt")]
+    for i, name in enumerate(sorted(names)):
+        if i >= limit:
+            break
+        try:
+            text = FILE.READ(path.join(folder, name), encoding="utf-8")
+        except FileNotFoundError as e:
+            print(f"skip {name}: {e.message}")
+            continue
+        notes.append({"name": name, "text": text})
+    return notes
+
+
+def summarize(note: dict[str, str], retries: int = 2) -> str | None:
+    global 総数
+    attempt = 0
+    while attempt <= retries:
+        try:
+            result = AI.ASK(f"次の議事録を3行で要約してください:\n{note['text']}", max_tokens=400)
+            総数 += 1
+            return result.strip()
+        except (ModelError, TimeoutError) as e:
+            attempt += 1
+            print(f"retry {attempt}/{retries} ({e.code})")
+        finally:
+            RUNTIME.LOG("summarize", level="debug")
+    return None
+
+
+def render(rows: list, started: float) -> str:
+    lines = ["# 要約レポート", ""]
+    for name, summary in rows:
+        status = "OK" if summary is not None else "失敗"
+        lines.append(f"## {name:<20} [{status:>4}]")
+        lines.append(summary if summary is not None else "(要約できませんでした)")
+    elapsed = now() - started
+    ok_count = len([r for r in rows if r[1] is not None])
+    rate = ok_count / len(rows) if rows else 0.0
+    lines.append(f"成功 {ok_count:,} 件 / 成功率 {rate:.1%} / {elapsed:.2f} 秒 / 通番 {総数:05d}")
+    return "\n".join(lines)
+
+
+started = now()
+notes = load_notes("notes")
+rows = [[n["name"], summarize(n)] for n in notes]
+assert len(rows) == len(notes), "row count mismatch"
+if not rows:
+    UI.NOTIFY("対象の議事録がありません")
+else:
+    FILE.WRITE(出力先, render(rows, started), overwrite=True)
+    print(json.dumps({"files": len(rows), "ai_calls": 総数}))

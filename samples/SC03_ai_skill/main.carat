@@ -1,0 +1,47 @@
+# SC03: 依頼文から、指定した候補の中でAIに登録済みSkillを選ばせて実行する
+CANDIDATES = ["text.wordcount", "text.find_dates"]
+
+
+def show_candidates() -> None:
+    print("利用できるSkill:")
+    for skill_id in CANDIDATES:
+        info = SKILL.INFO(skill_id)
+        print(f"- {info['id']} {info['version']}（{info['side_effect']}）: {info['description']}")
+
+
+def run_request(request: str, document: str) -> dict | None:
+    try:
+        return AI.USE(request, candidates=CANDIDATES, data={"text": document})
+    except SkillError as e:
+        if e.state == "unknown":
+            # 結果が不明な実行は再実行しない。実行IDを残して人に確認を依頼する
+            print(f"結果を確認できません。再実行せず、実行ID {e.execution_id} を管理者へ連絡してください")
+            RUNTIME.EXIT(4)
+        print(f"  Skillを実行できませんでした（{e.code} / {e.state}）")
+        return None
+    except ModelError as e:
+        print(f"  AIがSkillを選べませんでした（{e.code}）")
+        return None
+
+
+document = FILE.READ("input/minutes.txt")
+requests = FILE.READ("input/requests.txt").splitlines()
+show_candidates()
+
+done = 0
+for request in requests:
+    if request.strip() == "":
+        continue
+    print("依頼: " + request)
+    outcome = run_request(request, document)
+    if outcome is None:
+        continue
+    if not outcome["selected"]:
+        print("  候補に該当するSkillがないため、何も実行しませんでした")
+        continue
+    status = SKILL.STATUS(outcome["execution_id"])
+    print(f"  実行: {outcome['skill_id']} / 状態: {status['state']}")
+    print(f"  結果: {outcome['result']}")
+    done += 1
+
+print(f"{done}件の依頼を実行しました")

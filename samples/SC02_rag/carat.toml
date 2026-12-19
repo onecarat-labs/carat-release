@@ -1,0 +1,20 @@
+# Carat program manifest. Its form is defined by api/manifest.schema.json.
+[program]
+id = "onecarat.samples.SC02_rag"
+version = "0.1.0"
+language = "0.1"
+entry = "main.carat"
+publisher = "Onecarat samples"
+description = "社内文書を取り込み、出典つきで質問に答える"
+
+[capabilities]
+requested = ["fs.read", "rag.read", "rag.write", "ai.local"]
+
+[ai]
+# Replace with model ids registered on this machine. The embedding model is optional:
+# without one the program explicitly selects n-gram search.
+models = ["sample-chat-main"]
+default_model = "sample-chat-main"
+
+[rag]
+knowledge_bases = ["handbook"]

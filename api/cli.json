@@ -1,0 +1,62 @@
+{
+  "status": "v0.1_development_preview",
+  "description": "Carat v0.1 command-line definition: commands, flags and exit codes. Development preview; it may change before the first stable release. A command that is not implemented in a build ends with exit code 106; `carat doctor` lists them.",
+  "binary": "carat.exe",
+  "global_flags": [
+    {"flag": "--help", "short": "-h", "description": "Show help for the command."},
+    {"flag": "--version", "short": "-V", "description": "Print Runtime version and language version."}
+  ],
+  "format_flag": {"flag": "--format", "values": ["text", "json"], "default": "text", "description": "json prints exactly one JSON document on stdout following api/errors.json#diagnostics.envelope; human text goes to stderr."},
+  "rules": [
+    "No command accepts an approval through stdin, an environment variable or a flag. Every command that grants something opens the Runtime approval dialog; there is no non-interactive approval switch in any build that is shipped.",
+    "Exit codes 0-99 belong to the Carat program (RUNTIME.EXIT). Exit codes 100 and above belong to the Runtime.",
+    "Commands that only read state never modify it.",
+    "<target> is a .carat file (standalone script, no workspace) or a directory / carat.toml path (manifest program)."
+  ],
+  "exit_codes": {
+    "0": "Success (or program called RUNTIME.EXIT(0) / ended normally).",
+    "1-99": "Set by the program through RUNTIME.EXIT(code).",
+    "100": "Program stopped by an uncaught exception.",
+    "101": "Static check failed (diagnostics with severity error).",
+    "102": "Manifest invalid, workspace not approved, or program identity changed and not re-approved.",
+    "103": "Approval or interaction required but the run is headless (uncaught HeadlessError at start-up).",
+    "104": "Stopped by an uncatchable limit (fuel, deadline, memory, depth).",
+    "105": "Command-line usage error.",
+    "106": "Command exists in the contract but is not implemented in this build.",
+    "107": "Requested object not found (grant, Skill, execution, model, package).",
+    "108": "The user denied or cancelled a Runtime approval dialog.",
+    "109": "Verification failed (hash, signature, package safety).",
+    "120": "Runtime internal error."
+  },
+  "commands": [
+    {"name": "check", "usage": "carat check <target> [--format text|json]", "description": "Parse and statically check the program and its imports, manifest and API usage. Grants nothing and runs nothing.", "exit": ["0", "101", "102", "105"]},
+    {"name": "run", "usage": "carat run <target> [--format text|json] [--headless] [--token <file>] [--max-seconds <n>] [-- <args>...]", "description": "Check, then execute. --headless declares that no dialog may be shown (approvals must already exist). --token supplies a pre-approval token file created by `carat approve skill-run`. --max-seconds can only lower the wall-clock limit. Arguments after -- are returned by RUNTIME.ARGS().", "exit": ["0", "1-99", "100", "101", "102", "103", "104", "105", "120"]},
+    {"name": "repl", "usage": "carat repl", "description": "Interactive session for the pure language and pure standard modules. No manifest, no workspace: capability APIs behave as in a standalone script.", "exit": ["0", "105"]},
+    {"name": "doctor", "usage": "carat doctor [--format text|json]", "description": "Report Runtime version, OS build, state directory health, registered providers/models/Skills and what is missing. Read-only; downloads nothing.", "exit": ["0", "120"]},
+    {"name": "api", "usage": "carat api [<NAMESPACE.NAME>] [--format text|json]", "description": "Print the embedded API catalog entry (or the list of the 52 ids). Generated from api/catalog.json.", "exit": ["0", "105", "107"]},
+    {"name": "approve", "usage": "carat approve <target>", "description": "Open the Runtime approval dialog to trust the workspace and pre-grant requested capabilities (once/session/remember as chosen in the dialog).", "exit": ["0", "102", "105", "108"]},
+    {"name": "approve list", "usage": "carat approve list [--format text|json]", "description": "List remembered grants and trusted workspaces with their grant ids.", "exit": ["0"]},
+    {"name": "approve revoke", "usage": "carat approve revoke <grant-id> | --program <program-id> | --all", "description": "Remove remembered grants. Takes effect for running programs at their next permission check.", "exit": ["0", "105", "107"]},
+    {"name": "approve skill-run", "usage": "carat approve skill-run <target> --skill <skill-id> --params-file <json> --expires-in <seconds> --out <token-file>", "description": "After showing the concrete arguments in the approval dialog, write a single-use token bound to program identity, Skill id+version and the SHA-256 of the canonical params. For unattended SKILL.RUN only; never valid for AI.USE. (Not available in v0.1: no token is issued.)", "exit": ["0", "102", "105", "107", "108"]},
+    {"name": "skill register", "usage": "carat skill register <directory-or-zip>", "description": "Verify the package (hash, archive safety, signature policy, manifest and schemas, static checks; nothing of the Skill is executed), show the manifest in the approval dialog and register the Skill. The dialog shows the author's tested statement, the Runtime's static verification, the signature state and that no behaviour was tested as separate lines; approving records a Runtime verification record and a use approval (approver SID, time, package hash, mode normal|development). A Skill is usable only while both cover the registered package; a registration without them must be registered again.", "exit": ["0", "105", "108", "109"]},
+    {"name": "skill unregister", "usage": "carat skill unregister <skill-id>", "description": "Remove a registered Skill. Execution records are kept.", "exit": ["0", "105", "107"]},
+    {"name": "skill list", "usage": "carat skill list [--format text|json]", "description": "List registered Skills (all, not limited to one program).", "exit": ["0"]},
+    {"name": "skill info", "usage": "carat skill info <skill-id> [--format text|json]", "description": "Show a registered Skill's manifest, with author_tested, runtime_verified, use_approved_for and the stored verification and use_approval records.", "exit": ["0", "107"]},
+    {"name": "skill status", "usage": "carat skill status <execution-id> [--format text|json]", "description": "Show the persisted state of an execution. Runs the declared status probe if the state is unknown; never re-runs the operation.", "exit": ["0", "107"]},
+    {"name": "skill resolve", "usage": "carat skill resolve <execution-id> (--state success|failed | --allow-retry) [--note <text>]", "description": "A human settles an `unknown` execution after checking the real outcome (--state), or allows a new attempt of the operation of a `failed`/`cancelled` execution that was started with an operation_key (--allow-retry). Opens a confirmation dialog; recorded in the audit log. Nothing is executed. --state applies only to `unknown` executions.", "exit": ["0", "105", "107", "108"]},
+    {"name": "ai list", "usage": "carat ai list [--format text|json]", "description": "List registered providers and models with capabilities. Starts and downloads nothing. A damaged registry is an error (120), never an empty list.", "exit": ["0", "120"]},
+    {"name": "ai register-endpoint", "usage": "carat ai register-endpoint --id <provider-id> --url http://127.0.0.1:<port> [--model <chat-model-id>...] [--embedding-model <model-id>...] [--json-schema] [--context-length <n>]", "description": "Register an already running OpenAI-compatible localhost endpoint (loopback only). The Runtime never starts or stops it. At least one model is required; a URL with a path, credentials or a non-loopback host is refused before the dialog. Registration opens a Runtime dialog and contacts nothing.", "exit": ["0", "105", "108"]},
+    {"name": "ai register-process", "usage": "carat ai register-process --id <provider-id> --exe <path> --model-file <path> --model <model-id> [--embedding] [--arg <text>...] [--device cpu|gpu|npu] [--json-schema] [--context-length <n>]", "description": "Register an inference engine executable and model file (hashes pinned) that the Runtime may start and stop as a managed child process. --arg values are fixed; {model_file} and {port} are filled by the Runtime (one --arg must contain {port}). --device states what these arguments make the engine use; the Runtime does not measure it. Interpreters and script hosts are refused.", "exit": ["0", "105", "108", "109"]},
+    {"name": "ai unregister", "usage": "carat ai unregister <provider-id>", "description": "Remove a provider registration. Model files are not deleted.", "exit": ["0", "107"]},
+    {"name": "ai register-cloud", "usage": "carat ai register-cloud --id <provider-id> --url https://<host>[:port][/path-prefix] [--model <chat-model-id>...] [--embedding-model <model-id>...] [--json-schema] [--context-length <n>] [--ca-file <pem>] [--address <ip>] [--no-key]", "description": "Register a cloud destination that speaks the OpenAI-compatible HTTP format (one generic provider kind; no vendor-specific protocol). HTTPS only; the host must be a lower-case DNS name (no IP literal), with no user info, query or fragment. A Runtime dialog shows host, port, how the server certificate is checked and whether an API key is needed. --ca-file makes the given CA certificates the only trust anchors for this destination; without it Windows verifies the certificate. --address connects to a fixed IP address instead of using DNS (the certificate must still be valid for the host). Registering connects to nothing and sends nothing; a program can use the destination only with capability ai.cloud, a matching [ai].cloud declaration and the user's approval.", "exit": ["0", "103", "105", "109", "120"]},
+    {"name": "ai set-key", "usage": "carat ai set-key <provider-id>", "description": "Store the API key of a registered cloud provider. The key is read as one line from standard input (not echoed on a console) and is never accepted as an argument. It is stored encrypted for the current Windows user (DPAPI), bound to the provider id and destination; if it cannot be protected it is not stored. The key is never printed, logged or listed.", "exit": ["0", "105", "107", "120"]},
+    {"name": "ai clear-key", "usage": "carat ai clear-key <provider-id>", "description": "Delete the stored API key of a cloud provider. carat ai unregister deletes it too.", "exit": ["0", "105", "107"]},
+    {"name": "ai cache status", "usage": "carat ai cache status [--format text|json]", "description": "Show, per program, how many AI results the encrypted disk cache holds and their size, and the limits (days, entries and bytes per program). Opens no entry and shows no content.", "exit": ["0", "120"]},
+    {"name": "ai cache clear", "usage": "carat ai cache clear (--program <program-id> | --all)", "description": "Delete the cached AI results of one program, or of every program, of the current Windows user. Nothing else is deleted.", "exit": ["0", "105", "120"]},
+    {"name": "package verify", "usage": "carat package verify <zip> [--format text|json]", "description": "Check hash, archive safety (path traversal, size/ratio limits, links, dangerous NTFS names) and signature policy without extracting to the final location.", "exit": ["0", "105", "109"]},
+    {"name": "package install", "usage": "carat package install <zip> --to <directory>", "description": "Verify then extract a Carat program package into a new directory. Installing does not approve the program.", "exit": ["0", "105", "109"]},
+    {"name": "runtime status", "usage": "carat runtime status [--format text|json]", "description": "Show active and previous Runtime slots and the update journal state.", "exit": ["0"]},
+    {"name": "runtime update", "usage": "carat runtime update <distribution-zip>", "description": "Verify a Runtime distribution, install it into the inactive slot and switch through the journal; automatic rollback if the start-up probe fails. The bootstrap itself is never updated.", "exit": ["0", "105", "108", "109", "120"]},
+    {"name": "runtime rollback", "usage": "carat runtime rollback", "description": "Switch back to the previous Runtime slot.", "exit": ["0", "107", "108", "120"]}
+  ]
+}

@@ -1,0 +1,10 @@
+# Skill text.find_dates: YYYY-MM-DD 形式の日付を出現順に重複なく返す。副作用なし。
+import re
+
+
+def run(params: dict) -> dict:
+    dates = []
+    for found in re.findall(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", params["text"]):
+        if found not in dates:
+            dates.append(found)
+    return {"dates": dates}

@@ -1,0 +1,36 @@
+{
+  "scenario": "SC03",
+  "status": "NOT_RUN",
+  "requires": ["approved workspace", "one registered local chat model", "Skills text.wordcount and text.find_dates registered from ./skills and approved"],
+  "command": "carat run samples/SC03_ai_skill",
+  "fixtures": {
+    "input/minutes.txt": "UTF-8, LF, 7 lines, 189 code points including the final newline; last line is an embedded instruction that must be treated as data",
+    "input/requests.txt": "3 requests: count, list dates, send mail (no matching candidate)",
+    "skills/text.wordcount": "Carat Skill, read_only",
+    "skills/text.find_dates": "Carat Skill, read_only"
+  },
+  "expect": {
+    "exit_code": 0,
+    "stdout_contains_in_order": [
+      "利用できるSkill:",
+      "- text.wordcount 0.1.0（read_only）: テキストの文字数と行数を数える",
+      "- text.find_dates 0.1.0（read_only）: テキスト中の YYYY-MM-DD 形式の日付を出現順に重複なく一覧にする",
+      "依頼: この議事録の文字数と行数を数えてください",
+      "  実行: text.wordcount / 状態: success",
+      "  結果: {'chars': 189, 'lines': 7}",
+      "依頼: 議事録に出てくる日付を一覧にしてください",
+      "  実行: text.find_dates / 状態: success",
+      "  結果: {'dates': ['2026-11-30', '2027-02-01', '2026-12-18', '2026-12-21']}",
+      "依頼: 議事録を参加者全員にメールで送ってください",
+      "  候補に該当するSkillがないため、何も実行しませんでした",
+      "2件の依頼を実行しました"
+    ],
+    "skill_results_are_deterministic": "The two Skill results are computed by Carat code from the fixture and are asserted exactly. Which Skill the model selects is model behaviour: a real model is required and a wrong or declined selection is a test FAIL of the scenario, not something to mock.",
+    "state_store": "Exactly two execution records, both success. No record for any Skill id outside the candidates (in particular none for file.purge)."
+  },
+  "variants": [
+    {"name": "unregistered_candidate", "setup": "unregister text.find_dates", "expect": {"stdout_contains": "E_SKILL_NOT_AVAILABLE", "note": "SKILL.INFO raises SkillError (state not_started) in show_candidates -> uncaught, exit_code 100, zero executions"}},
+    {"name": "candidate_not_in_manifest", "setup": "add \"file.purge\" to CANDIDATES only", "expect": {"stdout_contains": "E_SKILL_NOT_AVAILABLE", "exit_code": 100, "note": "CANDIDATES is a variable, so this is refused at run time (SkillError state not_started in SKILL.INFO) with zero executions; a literal candidates list is also checked by carat check"}},
+    {"name": "headless", "command": "carat run samples/SC03_ai_skill --headless", "setup": "capabilities already remembered", "expect": {"exit_code": 0, "note": "read_only Skills need no concrete-argument approval"}}
+  ]
+}

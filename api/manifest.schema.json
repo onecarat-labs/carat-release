@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Carat program manifest (carat.toml) v0.1 (development preview)",
+  "description": "carat.toml is parsed as TOML and validated as this JSON structure. Declaring something here only REQUESTS it: nothing is self-authorizing. Effective permission = admin ceiling ∩ user approval ∩ this request ∩ run-time conditions. The directory containing carat.toml is the program directory.",
+  "type": "object",
+  "required": ["program", "capabilities"],
+  "additionalProperties": false,
+  "properties": {
+    "program": {
+      "type": "object",
+      "required": ["id", "version", "language", "entry"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*(\\.[A-Za-z0-9][A-Za-z0-9_-]*)+$",
+          "maxLength": 120,
+          "description": "Publisher-scoped name: '<publisher>.<name>[.<name>...]'. Identity for approvals also includes code and dependency hashes computed by the Runtime."
+        },
+        "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"},
+        "language": {"const": "0.1"},
+        "entry": {
+          "type": "string",
+          "pattern": "^[^:*?\"<>|\\\\/][^:*?\"<>|]*\\.carat$", "not": {"pattern": "(^|[\\\\/])\\.\\.([\\\\/]|$)"},
+          "maxLength": 260,
+          "description": "Entry source file relative to the program directory. No drive, no leading separator, no '..' segment, no ':'."
+        },
+        "publisher": {"type": "string", "minLength": 1, "maxLength": 120, "description": "Display name of the publisher. Informational unless a signature policy binds it."},
+        "description": {"type": "string", "maxLength": 500}
+      }
+    },
+    "workspace": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional. When omitted the workspace root is the program directory. The root is used only after the user has approved it as a trusted workspace.",
+      "properties": {
+        "root": {
+          "type": "string",
+          "pattern": "^[^:*?\"<>|\\\\/][^:*?\"<>|]*$", "not": {"pattern": "(^|[\\\\/])\\.\\.([\\\\/]|$)"},
+          "default": ".",
+          "description": "'.' or a subdirectory of the program directory. Never a parent, another drive or an absolute path."
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "required": ["requested"],
+      "additionalProperties": false,
+      "properties": {
+        "requested": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": ["fs.read", "fs.write", "fs.delete", "ui.interact", "io.stdin", "checkpoint.read", "checkpoint.write", "ai.local", "ai.cloud", "rag.read", "rag.write", "skill.read", "skill.execute", "window.inspect", "window.control"]},
+          "description": "Capability names from api/catalog.json. Scopes are given by the sections below: fs.* -> workspace + [files], ai.* -> [ai], rag.* -> [rag], skill.* -> [skills], window.* -> [window]."
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "extra_paths": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": ["path", "access", "reason"],
+            "additionalProperties": false,
+            "properties": {
+              "path": {"type": "string", "pattern": "^[A-Za-z]:\\\\", "maxLength": 260, "description": "Absolute local directory outside the workspace. Each needs its own user approval; system locations, profile root, drive roots and the Runtime state directory are always refused."},
+              "access": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["read", "write", "delete"]}},
+              "reason": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Shown in the approval dialog."}
+            }
+          }
+        }
+      }
+    },
+    "ai": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "models": {"type": "array", "uniqueItems": true, "maxItems": 16, "items": {"type": "string", "minLength": 1, "maxLength": 200}, "description": "Model ids (as registered in the Runtime) this program may use. An id that is not registered on the machine is an error at use, never a download."},
+        "default_model": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Must be listed in `models`."},
+        "embedding_model": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Must be listed in `models`."},
+        "disk_cache": {"type": "boolean", "default": false, "description": "Allows cache=True results to be persisted on disk (encrypted with Windows DPAPI for the current user, one directory per program, under the Runtime state directory). Without it caching is in-memory for the run only. Entries end after 7 days; a program holds at most 2000 entries / 64 MiB (oldest removed first). A result that cannot be protected is not written. Delete with `carat ai cache clear`."},
+        "cloud": {
+          "type": "array",
+          "maxItems": 8,
+          "description": "Requires capability ai.cloud. A model is sent to a cloud destination only if it is listed here for the host and effective port of its registered provider (carat ai register-cloud) and also in `models`. The user's approval is for this program together with: host, effective port, base path, the listed models, `data`, and how the registration verifies and reaches the server (Windows trust store or pinned CA digest; DNS or fixed address). A change to any of them needs a new approval.",
+          "items": {
+            "type": "object",
+            "required": ["host", "models", "data"],
+            "additionalProperties": false,
+            "properties": {
+              "host": {"type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", "description": "Exact DNS host (HTTPS only). No wildcards, no IP literals."},
+              "port": {"type": "integer", "minimum": 1, "maximum": 65535, "default": 443, "description": "HTTPS port. 443 when omitted; another port is used only when it is given here, in the registration and so in the approval."},
+              "models": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+              "data": {"type": "string", "minLength": 1, "maxLength": 300, "description": "The author's description of what is sent; shown in the approval dialog as the author's statement. The Runtime does not classify the text that is sent and does not guarantee that it matches this description."}
+            }
+          }
+        }
+      }
+    },
+    "rag": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "knowledge_bases": {"type": "array", "uniqueItems": true, "maxItems": 16, "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"}}
+      }
+    },
+    "skills": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow": {"type": "array", "uniqueItems": true, "maxItems": 64, "items": {"type": "string", "pattern": "^[a-z0-9]+([._-][a-z0-9]+)*$"}}
+      }
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "targets": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": ["id", "exe", "controls"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$"},
+              "exe": {"type": "string", "minLength": 1, "maxLength": 260, "description": "Executable of the target process: absolute path, or a path relative to the workspace root for an application shipped with the program. Compared against the canonical image path of the window's process. Shells, terminals, Explorer, credential UI and the Carat Runtime are refused at load; browsers are refused unless enabled by admin policy."},
+              "publisher": {"type": "string", "maxLength": 200, "description": "If set, the executable's Authenticode signer subject must match."},
+              "title": {"type": "string", "maxLength": 200, "description": "Case-insensitive substring the window title must contain."},
+              "class_name": {"type": "string", "maxLength": 200, "description": "Exact window class name."},
+              "controls": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "items": {
+                  "type": "object",
+                  "required": ["control", "actions"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "control": {
+                      "oneOf": [
+                        {"type": "string", "minLength": 1, "maxLength": 200, "description": "UI Automation AutomationId."},
+                        {"type": "object", "required": ["name", "type"], "additionalProperties": false, "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 200}, "type": {"enum": ["button", "edit", "text", "checkbox", "radio", "combobox", "listitem", "menuitem", "tabitem", "hyperlink", "document"]}}}
+                      ]
+                    },
+                    "actions": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["click", "input", "read"]}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "packages": {
+      "type": "array",
+      "maxItems": 64,
+      "description": "Registered local Carat module packages this program imports. Version and hash are pinned.",
+      "items": {
+        "type": "object",
+        "required": ["name", "version", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 64},
+          "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"},
+          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Requested upper bounds. They can only tighten the Runtime/admin/user limits, never loosen them.",
+      "properties": {
+        "wall_clock_seconds": {"type": "integer", "minimum": 1, "maximum": 86400},
+        "fuel_instructions": {"type": "integer", "minimum": 1000},
+        "max_total_memory_bytes": {"type": "integer", "minimum": 1048576}
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+# Carat program manifest. Its form is defined by api/manifest.schema.json.
+[program]
+id = "onecarat.samples.SC05_model_checkpoint"
+version = "0.1.0"
+language = "0.1"
+entry = "main.carat"
+publisher = "Onecarat samples"
+description = "2つのローカルモデルを順に使い、途中結果をチェックポイントから再開する"
+
+[capabilities]
+requested = ["fs.read", "fs.write", "ai.local", "checkpoint.read", "checkpoint.write"]
+
+[ai]
+# Replace both ids with two different model ids registered on this machine. Never downloaded automatically.
+models = ["sample-chat-small", "sample-chat-main"]
+default_model = "sample-chat-main"

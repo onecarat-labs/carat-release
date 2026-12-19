@@ -1,0 +1,30 @@
+# Carat program manifest. Its form is defined by api/manifest.schema.json.
+[program]
+id = "onecarat.samples.SC04_windows"
+version = "0.1.0"
+language = "0.1"
+entry = "main.carat"
+publisher = "Onecarat samples"
+description = "許可したテストアプリの入力欄へ入力し、表示結果を読み取る"
+
+[capabilities]
+requested = ["fs.read", "fs.write", "ui.interact", "window.inspect", "window.control"]
+
+# The target is the developer-owned test application (not part of this sample folder).
+# Only these three controls may be touched. Its password box "secretInput" is deliberately not listed.
+[[window.targets]]
+id = "testapp"
+exe = "testapp/CaratTestApp.exe"
+title = "Carat Test App"
+
+[[window.targets.controls]]
+control = "nameInput"
+actions = ["input", "read"]
+
+[[window.targets.controls]]
+control = "submitButton"
+actions = ["click"]
+
+[[window.targets.controls]]
+control = "resultText"
+actions = ["read"]

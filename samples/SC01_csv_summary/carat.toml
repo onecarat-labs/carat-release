@@ -1,0 +1,16 @@
+# Carat program manifest. Its form is defined by api/manifest.schema.json.
+[program]
+id = "onecarat.samples.SC01_csv_summary"
+version = "0.1.0"
+language = "0.1"
+entry = "main.carat"
+publisher = "Onecarat samples"
+description = "月次売上CSVを集計し、ローカルAIで要約して保存する"
+
+[capabilities]
+requested = ["fs.read", "fs.write", "ai.local"]
+
+[ai]
+# Replace with a model id registered on this machine (`carat ai list`). Never downloaded automatically.
+models = ["sample-chat-main"]
+default_model = "sample-chat-main"

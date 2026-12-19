@@ -1,0 +1,36 @@
+# Carat Skill manifest. Its form is defined by api/skill_manifest.schema.json.
+id = "text.find_dates"
+version = "0.1.0"
+kind = "carat"
+description = "テキスト中の YYYY-MM-DD 形式の日付を出現順に重複なく一覧にする"
+capabilities = []
+side_effect = "read_only"
+idempotency = "verified"
+cancel_mode = "none"
+timeout_seconds = 10
+tested = true
+
+[carat]
+module = "skill.carat"
+function = "run"
+
+[input_schema]
+type = "object"
+required = ["text"]
+additionalProperties = false
+
+[input_schema.properties.text]
+type = "string"
+maxLength = 1000000
+
+[output_schema]
+type = "object"
+required = ["dates"]
+additionalProperties = false
+
+[output_schema.properties.dates]
+type = "array"
+
+[output_schema.properties.dates.items]
+type = "string"
+pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"

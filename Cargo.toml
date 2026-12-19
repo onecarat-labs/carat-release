@@ -1,0 +1,57 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/carat-core",
+    "crates/carat-schema",
+    "crates/carat-analyze",
+    "crates/carat-vm",
+    "crates/carat-contract",
+    "crates/carat-winbase",
+    "crates/carat-winfs",
+    "crates/carat-winui",
+    "crates/carat-winuia",
+    "crates/carat-pkg",
+    "crates/carat-protect",
+    "crates/carat-bootstrap",
+    "crates/carat-dist",
+    "crates/carat-cli",
+]
+
+[workspace.package]
+version = "0.1.0-dev.3"
+edition = "2024"
+rust-version = "1.93"
+publish = false
+license = "Apache-2.0"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+toml = "1"
+regex = "1"
+clap = { version = "4", features = ["derive"] }
+unicode-ident = "1"
+unicode-normalization = "0.1"
+indexmap = "2"
+windows = "0.61"
+sha2 = "0.10"
+miniz_oxide = "0.8"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7"
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+ed25519-dalek = { version = "3", default-features = false, features = ["alloc"] }
+carat-winbase = { path = "crates/carat-winbase" }
+carat-winfs = { path = "crates/carat-winfs" }
+carat-winui = { path = "crates/carat-winui" }
+carat-winuia = { path = "crates/carat-winuia" }
+carat-pkg = { path = "crates/carat-pkg" }
+carat-protect = { path = "crates/carat-protect" }
+carat-bootstrap = { path = "crates/carat-bootstrap" }
+carat-core = { path = "crates/carat-core" }
+carat-schema = { path = "crates/carat-schema" }
+carat-analyze = { path = "crates/carat-analyze" }
+carat-vm = { path = "crates/carat-vm" }
+carat-contract = { path = "crates/carat-contract" }
+
+[profile.release]
+panic = "abort"

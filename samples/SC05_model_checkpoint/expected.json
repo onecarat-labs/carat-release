@@ -1,0 +1,32 @@
+{
+  "scenario": "SC05",
+  "status": "NOT_RUN",
+  "requires": ["approved workspace", "two different registered local chat models declared in carat.toml"],
+  "command": "carat run samples/SC05_model_checkpoint",
+  "fixtures": {"input/reviews.txt": "UTF-8, 6 one-line reviews"},
+  "expect": {
+    "exit_code": 0,
+    "stdout": [
+      {"equals": "分類に使ったモデル: sample-chat-small", "note": "the id declared as MODEL_SMALL"},
+      {"equals": "要約に使ったモデル: sample-chat-main", "note": "present when at least one review was labelled 否定的"},
+      {"equals": "report saved"}
+    ],
+    "files": {
+      "output/report.json": {
+        "json_shape": {"reviews": 6, "counts": {"好意的": "int", "否定的": "int", "どちらでもない": "int"}, "summary": "str"},
+        "invariants": ["counts values sum to 6", "len(summary) <= 200 when produced by the model"]
+      }
+    },
+    "checkpoint": "After a successful run no checkpoint with key review-analysis exists.",
+    "model_note": "Labels are model output and are not asserted individually; every label is one of the three options by contract of AI.CHOOSE."
+  },
+  "variants": [
+    {"name": "resume", "setup": "terminate the first run after the third CHECKPOINT_SAVE (test harness kills the process), then run again", "expect": {"second_run_stdout_first_line": "途中結果を復元しました（分類済み 3 件）", "inference_calls_in_second_run": "exactly 3 AI.CHOOSE calls plus at most 1 AI.SUMMARIZE", "exit_code": 0}},
+    {"name": "version_mismatch", "setup": "after an interrupted run change CHECKPOINT_VERSION to '2' and run", "expect": {"stdout_first_line": "保存済みの途中結果は使えません（E_CHECKPOINT_VERSION）。最初からやり直します", "exit_code": 0}},
+    {"name": "corrupt", "setup": "flip one byte of the stored checkpoint blob", "expect": {"stdout_first_line": "保存済みの途中結果は使えません（E_CHECKPOINT_CORRUPT）。最初からやり直します"}},
+    {"name": "second_model_missing", "setup": "sample-chat-small is not registered", "expect": {"uncaught": "ModelError", "stdout_contains": "E_AI_MODEL_UNKNOWN", "exit_code": 100, "network": "no download attempt"}},
+    {"name": "summary_fails", "setup": "every review is labelled 否定的 and AI.SUMMARIZE raises ModelError (for example the answer is cut off again after the Runtime's one retry)", "expect": {"stdout_contains": ["要約できませんでした（", "分類済みの途中結果（6 件）は保存されています。もう一度実行すると、分類をやり直さずに要約から再開します"], "exit_code": 5, "checkpoint": "still exists and holds the 6 labels", "report": "not written", "next_run": "first line 途中結果を復元しました（分類済み 6 件）, no AI.CHOOSE call, AI.SUMMARIZE is tried once more; when it fails again the run ends the same way (exit 5), with no further retry inside the run and no other model"}},
+    {"name": "input_changed", "setup": "after an interrupted run change input/reviews.txt and run", "expect": {"stdout_first_line": "入力が変わったため、保存済みの途中結果は使いません。最初からやり直します", "exit_code": 0}},
+    {"name": "other_program", "setup": "another program id loads key review-analysis", "expect": {"result": "default value (not found); the first program's checkpoint is untouched"}}
+  ]
+}

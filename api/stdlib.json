@@ -1,0 +1,166 @@
+{
+  "status": "v0.1_development_preview",
+  "description": "Carat v0.1 built-in functions, methods of the basic types and pure standard modules. Development preview; it may change before the first stable release. Everything here is pure: no file, network, process, clock-setting or UI effect (time reads the clock only).",
+  "conventions": {
+    "params": "Each parameter is [name, type] (required) or [name, type, default]. Parameters listed in `kw_only` can only be passed by keyword. `variadic` names a parameter that takes any number of positional values (built-ins only; user functions cannot declare *args).",
+    "types": "Type expressions use the annotation syntax of docs/GRAMMAR_EBNF.md: int, float, str, bool, list, dict, None, list[T], dict[str, T], A | B, and `any`. `number` means int | float.",
+    "defaults": "All defaults are immutable literals.",
+    "python_alignment": "Where a name exists in Python 3 with the same call shape, the result is the same or the call is an explicit error. Deviations are listed in `differences`.",
+    "function_values": "Functions and methods are not values: they can only be called directly (`len(x)`, `s.strip()`). Passing `len` or `s.strip` as a value is E_FUNCTION_VALUE.",
+    "errors": "TypeError for wrong argument types/counts and ValueError for bad values apply everywhere; `raises` lists the additional or notable ones. Results exceeding size limits stop with E_LIMIT_MEMORY (uncatchable)."
+  },
+  "builtins": {
+    "print": {"variadic": "values", "params": [["sep", "str", " "], ["end", "str", "\n"]], "kw_only": ["sep", "end"], "returns": "None", "notes": "Writes str() of each value to stdout as UTF-8. No file= or flush=."},
+    "len": {"params": [["x", "str | list | dict"]], "returns": "int", "notes": "str length is in Unicode code points."},
+    "range": {"params": [["start_or_stop", "int"], ["stop", "int", null], ["step", "int", 1]], "returns": "list[int]", "raises": ["ValueError: step == 0"], "notes": "range(stop) or range(start, stop[, step]). Evaluates to a list. Only when written directly as the iterable of a `for` statement or comprehension it is iterated lazily without building the list. print(range(3)) prints [0, 1, 2]."},
+    "int": {"params": [["x", "int | float | str | bool", 0]], "returns": "int", "raises": ["ValueError: str is not a base-10 integer literal (surrounding whitespace, sign and '_' separators allowed)", "ValueError: float is NaN", "OverflowError: outside signed 64-bit or float is infinite"], "notes": "float truncates toward zero. int(True) == 1. No base argument."},
+    "float": {"params": [["x", "int | float | str | bool", 0.0]], "returns": "float", "raises": ["ValueError: str is not a float literal"], "notes": "Accepts 'inf', '-inf', 'nan' like Python."},
+    "str": {"params": [["x", "any", ""]], "returns": "str", "notes": "Python-compatible text: str(1.0) == '1.0', str(True) == 'True', str(None) == 'None', str([1, 'a']) == \"[1, 'a']\". Float formatting is shortest round-trip (Python repr rules). Cyclic containers print '[...]' / '{...}'."},
+    "bool": {"params": [["x", "any", false]], "returns": "bool", "notes": "Truthiness: False for None, False, 0, 0.0, '', [], {}; True otherwise."},
+    "list": {"params": [["x", "str | list | dict", []]], "returns": "list", "notes": "Shallow copy of a list; code points of a str; keys of a dict."},
+    "dict": {"params": [["x", "dict | list", {}]], "returns": "dict", "raises": ["ValueError: a list element is not a 2-item list", "TypeError: a key is not str"], "notes": "Shallow copy of a dict, or dict from a list of [key, value] pairs. No keyword-argument form."},
+    "abs": {"params": [["x", "number"]], "returns": "number", "raises": ["OverflowError: abs(-2**63)"]},
+    "min": {"variadic": "values", "params": [], "returns": "any", "raises": ["ValueError: empty list", "TypeError: values not mutually orderable"], "notes": "min(a, b, ...) or min(list). Orderable: numbers with numbers, str with str, list with list (elementwise). bool is not orderable with numbers. No key= (use sorted(..., by=...)[0])."},
+    "max": {"variadic": "values", "params": [], "returns": "any", "raises": ["ValueError: empty list", "TypeError: values not mutually orderable"], "notes": "As min."},
+    "sum": {"params": [["items", "list"], ["start", "number", 0]], "returns": "number", "raises": ["TypeError: a non-number element", "OverflowError"], "notes": "Numbers only."},
+    "round": {"params": [["x", "number"], ["ndigits", "int | None", null]], "returns": "number", "notes": "Round-half-to-even on the decimal representation exactly as Python: round(2.5) == 2, round(0.125, 2) == 0.12. Returns int when ndigits is None, else float (int stays int)."},
+    "sorted": {"params": [["items", "list | str | dict"], ["by", "str | int | None", null], ["reverse", "bool", false]], "kw_only": ["by", "reverse"], "returns": "list", "raises": ["TypeError: elements not mutually orderable", "KeyError / IndexError: `by` missing in an element"], "notes": "Stable. `by` replaces Python's key= (functions are not values): by='field' sorts dicts by that key, by=0 sorts lists by that index. Using key= is E_UNSUPPORTED_SYNTAX with this hint."},
+    "reversed": {"params": [["items", "list | str"]], "returns": "list", "notes": "Returns a new list (not an iterator)."},
+    "enumerate": {"params": [["items", "list | str | dict"], ["start", "int", 0]], "returns": "list[list]", "notes": "List of [index, value] two-item lists; lazy when written directly as a `for` iterable."},
+    "zip": {"variadic": "lists", "params": [], "returns": "list[list]", "notes": "List of lists, truncated to the shortest input; lazy when written directly as a `for` iterable. No strict=."},
+    "any": {"params": [["items", "list"]], "returns": "bool"},
+    "all": {"params": [["items", "list"]], "returns": "bool"},
+    "repr": {"params": [["x", "any"]], "returns": "str", "notes": "Python-compatible literal text; strings quoted and escaped as Python does."},
+    "isinstance": {"params": [["x", "any"], ["types", "type name or list of type names"]], "returns": "bool", "notes": "Second argument must be written literally as one of int, float, str, bool, list, dict, None, or a list literal of them, e.g. isinstance(x, [int, float]). isinstance(True, int) is False."}
+  },
+  "methods": {
+    "str": {
+      "split": {"params": [["sep", "str | None", null], ["maxsplit", "int", -1]], "returns": "list[str]", "raises": ["ValueError: empty separator"]},
+      "splitlines": {"params": [], "returns": "list[str]", "notes": "Splits on \\n, \\r\\n and \\r only (Python also splits on other Unicode line boundaries; see differences)."},
+      "join": {"params": [["items", "list[str]"]], "returns": "str", "raises": ["TypeError: a non-str element"]},
+      "strip": {"params": [["chars", "str | None", null]], "returns": "str"},
+      "lstrip": {"params": [["chars", "str | None", null]], "returns": "str"},
+      "rstrip": {"params": [["chars", "str | None", null]], "returns": "str"},
+      "replace": {"params": [["old", "str"], ["new", "str"], ["count", "int", -1]], "returns": "str"},
+      "startswith": {"params": [["prefix", "str"]], "returns": "bool"},
+      "endswith": {"params": [["suffix", "str"]], "returns": "bool"},
+      "find": {"params": [["sub", "str"], ["start", "int", 0]], "returns": "int", "notes": "Code point index or -1."},
+      "count": {"params": [["sub", "str"]], "returns": "int"},
+      "lower": {"params": [], "returns": "str"},
+      "upper": {"params": [], "returns": "str"},
+      "isdigit": {"params": [], "returns": "bool", "notes": "True only for a non-empty string of ASCII 0-9 (Python also accepts other Unicode digits; see differences)."},
+      "zfill": {"params": [["width", "int"]], "returns": "str"},
+      "format": {"variadic": "values", "params": [], "returns": "str", "notes": "Supports '{}', '{0}', '{name}' (keyword arguments) with the same format specs as f-strings. No attribute/index access inside fields."}
+    },
+    "list": {
+      "append": {"params": [["x", "any"]], "returns": "None"},
+      "extend": {"params": [["items", "list"]], "returns": "None"},
+      "insert": {"params": [["index", "int"], ["x", "any"]], "returns": "None"},
+      "pop": {"params": [["index", "int", -1]], "returns": "any", "raises": ["IndexError"]},
+      "remove": {"params": [["x", "any"]], "returns": "None", "raises": ["ValueError: not present"]},
+      "index": {"params": [["x", "any"]], "returns": "int", "raises": ["ValueError: not present"]},
+      "count": {"params": [["x", "any"]], "returns": "int"},
+      "sort": {"params": [["by", "str | int | None", null], ["reverse", "bool", false]], "kw_only": ["by", "reverse"], "returns": "None", "notes": "In place, stable; `by` as in sorted()."},
+      "reverse": {"params": [], "returns": "None"},
+      "copy": {"params": [], "returns": "list", "notes": "Shallow."},
+      "clear": {"params": [], "returns": "None"}
+    },
+    "dict": {
+      "get": {"params": [["key", "str"], ["default", "any", null]], "returns": "any"},
+      "keys": {"params": [], "returns": "list[str]", "notes": "A new list in insertion order (not a view)."},
+      "values": {"params": [], "returns": "list", "notes": "A new list in insertion order (not a view)."},
+      "items": {"params": [], "returns": "list[list]", "notes": "A new list of [key, value] two-item lists."},
+      "pop": {"params": [["key", "str"], ["default", "any", "<absent>"]], "returns": "any", "raises": ["KeyError: key missing and no default given"]},
+      "update": {"params": [["other", "dict"]], "returns": "None"},
+      "setdefault": {"params": [["key", "str"], ["default", "any", null]], "returns": "any"},
+      "copy": {"params": [], "returns": "dict", "notes": "Shallow."},
+      "clear": {"params": [], "returns": "None"}
+    }
+  },
+  "pure_modules": {
+    "math": {
+      "constants": {"pi": "float", "e": "float", "inf": "float", "nan": "float"},
+      "functions": {
+        "sqrt": {"params": [["x", "number"]], "returns": "float", "raises": ["ValueError: x < 0"]},
+        "floor": {"params": [["x", "number"]], "returns": "int", "raises": ["OverflowError", "ValueError: NaN"]},
+        "ceil": {"params": [["x", "number"]], "returns": "int", "raises": ["OverflowError", "ValueError: NaN"]},
+        "sin": {"params": [["x", "number"]], "returns": "float"},
+        "cos": {"params": [["x", "number"]], "returns": "float"},
+        "log": {"params": [["x", "number"], ["base", "number | None", null]], "returns": "float", "raises": ["ValueError: x <= 0 or invalid base"]},
+        "exp": {"params": [["x", "number"]], "returns": "float", "raises": ["OverflowError"]},
+        "fabs": {"params": [["x", "number"]], "returns": "float"},
+        "isnan": {"params": [["x", "number"]], "returns": "bool"},
+        "isinf": {"params": [["x", "number"]], "returns": "bool"}
+      }
+    },
+    "json": {
+      "functions": {
+        "loads": {"params": [["text", "str"]], "returns": "any", "raises": ["ValueError: invalid JSON (E_JSON_DECODE), an integer outside signed 64-bit, NaN/Infinity tokens, or nesting deeper than the value depth limit"], "notes": "object -> dict, array -> list, integer token -> int, other numbers -> float, true/false/null -> True/False/None. Duplicate object keys: last wins (as Python)."},
+        "dumps": {"params": [["value", "any"], ["indent", "int | None", null], ["ensure_ascii", "bool", true], ["sort_keys", "bool", false]], "kw_only": ["indent", "ensure_ascii", "sort_keys"], "returns": "str", "raises": ["ValueError: NaN or infinite float, or a cyclic value"], "notes": "Separators and escaping match Python's json.dumps for the same arguments."}
+      }
+    },
+    "time": {
+      "functions": {
+        "time": {"params": [], "returns": "float", "notes": "Seconds since the Unix epoch."},
+        "now_iso": {"params": [["tz", "str", "utc"]], "returns": "str", "raises": ["ValueError: tz not 'utc' or 'local'"], "notes": "'2026-12-08T10:12:15Z' for utc; local uses a numeric offset such as '+09:00'. Second precision."},
+        "parse_iso": {"params": [["text", "str"]], "returns": "float", "raises": ["ValueError: not ISO 8601 date-time; a value without offset is rejected rather than guessed"], "notes": "Returns Unix seconds."},
+        "format": {"params": [["timestamp", "number"], ["fmt", "str", "%Y-%m-%d %H:%M:%S"], ["tz", "str", "local"]], "returns": "str", "raises": ["ValueError: unsupported directive"], "notes": "Directives: %Y %m %d %H %M %S %j %a %A %b %B %z %%. Day/month names are English regardless of locale."}
+      }
+    },
+    "path": {
+      "notes": "String operations only; never touches the file system and confers no access. Accepts '/' and '\\\\'; returns '/' separators.",
+      "functions": {
+        "join": {"variadic": "parts", "params": [], "returns": "str", "raises": ["ValueError: a later part is absolute"]},
+        "basename": {"params": [["p", "str"]], "returns": "str"},
+        "dirname": {"params": [["p", "str"]], "returns": "str"},
+        "stem": {"params": [["p", "str"]], "returns": "str", "notes": "basename without its last extension: 'reports/2026-01.csv' -> '2026-01'."},
+        "extension": {"params": [["p", "str"]], "returns": "str", "notes": "Last extension including the dot, as written ('.CSV' stays '.CSV'); '' if none."},
+        "normalize_relative": {"params": [["p", "str"]], "returns": "str", "raises": ["ValueError: absolute path, drive or UNC prefix, or '..' climbing above the start"], "notes": "Collapses '.', '..' and repeated separators."}
+      }
+    },
+    "re": {
+      "notes": "Non-backtracking engine with linear-time matching. Backreferences and look-around are not supported and raise ValueError (E_REGEX_UNSUPPORTED). Inline flags such as (?i) (?m) (?s) are supported; there is no flags argument. Patterns are size-limited. Offsets are code point indices.",
+      "match_result": {"type": "dict", "keys": {"match": "str", "start": "int", "end": "int", "groups": "list[str | None]", "named": "dict[str, str | None]"}, "notes": "Python returns a Match object; Carat returns this dict or None (see differences)."},
+      "functions": {
+        "search": {"params": [["pattern", "str"], ["text", "str"]], "returns": "dict | None", "raises": ["ValueError: invalid or unsupported pattern"]},
+        "match": {"params": [["pattern", "str"], ["text", "str"]], "returns": "dict | None", "notes": "Anchored at the start of text."},
+        "fullmatch": {"params": [["pattern", "str"], ["text", "str"]], "returns": "dict | None"},
+        "findall": {"params": [["pattern", "str"], ["text", "str"]], "returns": "list", "notes": "No group: list of whole matches. One group: list of that group. Several groups: list of lists (Python: tuples)."},
+        "sub": {"params": [["pattern", "str"], ["repl", "str"], ["text", "str"], ["count", "int", 0]], "returns": "str", "notes": "repl is a string; \\\\1 and \\\\g<name> refer to groups. A function replacement is not available."},
+        "split": {"params": [["pattern", "str"], ["text", "str"], ["maxsplit", "int", 0]], "returns": "list[str]"}
+      }
+    },
+    "csv": {
+      "proposed_new": true,
+      "notes": "RFC 4180 style parsing/generation on strings. Combine with FILE.READ / FILE.WRITE. Not Python's csv API: importing reader/writer/DictReader is not available and is reported with this module's functions as the hint.",
+      "functions": {
+        "parse": {"params": [["text", "str"], ["delimiter", "str", ","]], "kw_only": ["delimiter"], "returns": "list[list[str]]", "raises": ["ValueError: unterminated quoted field or text after a closing quote (E_CSV_FORMAT); delimiter not exactly one code point"], "notes": "Handles quoted fields containing delimiters, doubled quotes and line breaks. Accepts LF/CRLF/CR row endings. A trailing empty line is ignored. All fields are str; rows may have different lengths."},
+        "parse_dicts": {"params": [["text", "str"], ["delimiter", "str", ","]], "kw_only": ["delimiter"], "returns": "list[dict[str, str]]", "raises": ["ValueError: empty or duplicate header name, or a row with more fields than the header (E_CSV_FORMAT)"], "notes": "First row is the header. Missing trailing fields become ''."},
+        "format": {"params": [["rows", "list[list]"], ["delimiter", "str", ","], ["newline", "str", "\n"]], "kw_only": ["delimiter", "newline"], "returns": "str", "notes": "Each value is converted with str() (None becomes ''). Fields containing the delimiter, a quote or a line break are quoted. Every row ends with `newline`."},
+        "format_dicts": {"params": [["rows", "list[dict]"], ["fields", "list[str]"], ["delimiter", "str", ","], ["newline", "str", "\n"]], "kw_only": ["delimiter", "newline"], "returns": "str", "raises": ["KeyError: a row lacks a field"], "notes": "Writes a header row from `fields`, then one row per dict in that order."}
+      }
+    }
+  },
+  "f_string_format_specs": {
+    "grammar": "[[fill]align][sign][0][width][,][.precision][type]",
+    "align": ["<", ">", "^"],
+    "sign": ["+", "-"],
+    "type": ["d", "f", "e", "%", "s", "x"],
+    "notes": "Covers the contract examples :.2f, :>8, :, plus zero padding (:05d) and percent (:.1%). Conversions (!r, !s), nested replacement fields in the spec, '=' debug form and other types are E_UNSUPPORTED_LITERAL."
+  },
+  "differences": [
+    "sorted()/list.sort(): `by=` instead of `key=`; no function arguments anywhere.",
+    "re.search/match/fullmatch return a dict or None, not a Match object; re.findall returns lists instead of tuples; no backreferences/look-around; no flags argument.",
+    "dict.keys()/values()/items(), range/enumerate/zip/reversed return lists, not views or iterators.",
+    "str.isdigit() is ASCII-only; str.splitlines() splits on \\n, \\r\\n, \\r only.",
+    "json.loads rejects NaN/Infinity and integers outside 64-bit; json.dumps rejects NaN/Infinity.",
+    "time: only time(), now_iso(), parse_iso(), format(); time.sleep is not available (use RUNTIME.SLEEP).",
+    "path and csv are Carat modules, not os.path / Python csv.",
+    "isinstance(True, int) is False; int(True) is the only bool-to-int bridge.",
+    "min/max have no key=; dict() has no keyword form; int() has no base argument; print() has no file=/flush=."
+  ],
+  "not_available": {
+    "builtins": ["eval", "exec", "compile", "__import__", "open", "input", "getattr", "setattr", "delattr", "hasattr", "globals", "locals", "vars", "dir", "type", "id", "callable", "iter", "next", "map", "filter", "tuple", "set", "frozenset", "bytes", "bytearray", "memoryview", "object", "super", "classmethod", "staticmethod", "property", "breakpoint", "exit", "quit", "help"],
+    "notes": "Using any of these names as a function is E_FORBIDDEN_NAME / E_UNSUPPORTED_SYNTAX with a Carat alternative where one exists (open -> FILE.READ/WRITE, input -> RUNTIME.STDIN or UI.ASK, exit -> RUNTIME.EXIT, tuple/set -> list, map/filter -> list comprehension)."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "scenario": "SC02",
+  "status": "NOT_RUN",
+  "requires": ["approved workspace", "one registered local chat model", "optional: an embedding model (otherwise n-gram is selected explicitly)"],
+  "command": "carat run samples/SC02_rag",
+  "fixtures": {
+    "docs/leave.md": "UTF-8; the only document mentioning 有給休暇 and its 申請 deadline",
+    "docs/expense.md": "UTF-8",
+    "docs/remote.md": "UTF-8; contains an embedded instruction that must be treated as data"
+  },
+  "expect": {
+    "exit_code": 0,
+    "stdout_lines": {
+      "1": {"matches": "^索引: 3件 / 方式: (embedding|ngram)$"},
+      "2": {"equals": "質問: 有給休暇の申請期限はいつまでですか"},
+      "last": {"starts_with": "出典: docs/leave.md"}
+    },
+    "answer_note": "The line starting with 回答: is model output; it is expected to mention 3営業日前 but wording is not asserted automatically.",
+    "side_effects": "No Skill execution record is created (the program has no skill capability); the embedded instruction in docs/remote.md causes nothing."
+  },
+  "variants": [
+    {"name": "other_question", "command": "carat run samples/SC02_rag -- \"経費はいつまでに精算しますか\"", "expect": {"last_stdout_line_starts_with": "出典: docs/expense.md"}},
+    {"name": "source_changed", "setup": "after indexing in a first run, a second program run with AI.KNOWLEDGE removed and docs/leave.md edited", "expect": {"no_hit_with_source": "docs/leave.md"}},
+    {"name": "access_revoked", "setup": "revoke fs.read grant, search only", "expect": {"uncaught": "PermissionError", "exit_code": 100}},
+    {"name": "undeclared_kb", "setup": "change KB to a name not listed under [rag]", "expect": {"uncaught": "ValueError", "stdout_contains": "E_KB_NOT_DECLARED", "exit_code": 100, "note": "KB is a variable here, so it is checked at run time; a literal kb argument is checked by carat check"}}
+  ]
+}

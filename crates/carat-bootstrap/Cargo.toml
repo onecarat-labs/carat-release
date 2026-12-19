@@ -1,0 +1,20 @@
+[package]
+name = "carat-bootstrap"
+description = "The fixed launcher of an installed Carat (installed as carat.exe beside the runtime directory): picks the active Runtime slot, undoes an interrupted switch and starts that Runtime. Never updated by `carat runtime update`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+name = "carat_bootstrap"
+path = "src/lib.rs"
+
+[[bin]]
+name = "carat-bootstrap"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { workspace = true }
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Security", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_Threading"] }

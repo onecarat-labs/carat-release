@@ -1,0 +1,14 @@
+[package]
+name = "carat-protect"
+description = "Protected per-user storage for Runtime data: DPAPI sealing with purpose/context binding, expiry and atomic file replacement. Used by the AI disk cache and the credential store; checkpoints use it too."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Security_Cryptography"] }

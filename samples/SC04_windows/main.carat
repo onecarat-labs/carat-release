@@ -1,0 +1,53 @@
+# SC04: 許可したWindowsテストアプリへ名前を入力し、表示結果を読み取って保存する
+import csv
+
+TARGET = "testapp"
+NEEDED_CONTROLS = ["nameInput", "submitButton", "resultText"]
+
+
+def find_window() -> dict:
+    try:
+        return WINDOW.FIND(TARGET, timeout=10)
+    except TimeoutError:
+        UI.MESSAGE("テストアプリが起動していません。起動してからもう一度実行してください。")
+        RUNTIME.EXIT(2)
+
+
+def missing_controls(window_id: str) -> list:
+    available = [item["control"] for item in WINDOW.CONTROLS(window_id)]
+    return [name for name in NEEDED_CONTROLS if name not in available]
+
+
+def submit(window_id: str, name: str) -> str:
+    WINDOW.INPUT(window_id, "nameInput", name)
+    WINDOW.CLICK(window_id, "submitButton")
+    RUNTIME.SLEEP(0.3)
+    return WINDOW.READ(window_id, "resultText")
+
+
+window = find_window()
+window_id = window["window_id"]
+print("対象ウィンドウ: " + window["title"])
+
+missing = missing_controls(window_id)
+if len(missing) > 0:
+    print("操作に必要なコントロールが見つかりません: " + "、".join(missing))
+    RUNTIME.EXIT(3)
+
+results = []
+for line in FILE.READ("input/names.txt").splitlines():
+    name = line.strip()
+    if name == "":
+        continue
+    try:
+        shown = submit(window_id, name)
+    except WindowError as e:
+        print(f"操作を中断しました（{e.code}）")
+        break
+    results.append([name, shown])
+    print(f"{name} -> {shown}")
+
+DIR.CREATE("output")
+FILE.WRITE("output/result.csv", csv.format([["入力", "表示"]] + results))
+UI.NOTIFY(f"{len(results)}件を入力し、結果を保存しました", title="SC04")
+print("result saved")

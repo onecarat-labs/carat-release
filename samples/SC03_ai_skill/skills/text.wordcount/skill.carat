@@ -1,0 +1,4 @@
+# Skill text.wordcount: 文字数（Unicodeコードポイント数）と行数を返す。副作用なし。
+def run(params: dict) -> dict:
+    text = params["text"]
+    return {"chars": len(text), "lines": len(text.splitlines())}

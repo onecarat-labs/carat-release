@@ -1,0 +1,64 @@
+# SC05: 2つのローカルモデルを順に使い、途中結果をチェックポイントから再開する
+import json
+
+CHECKPOINT_KEY = "review-analysis"
+CHECKPOINT_VERSION = "1"
+MODEL_SMALL = "sample-chat-small"
+MODEL_MAIN = "sample-chat-main"
+LABELS = ["好意的", "否定的", "どちらでもない"]
+
+
+def load_state(reviews: list) -> dict:
+    try:
+        saved = RUNTIME.CHECKPOINT_LOAD(CHECKPOINT_KEY, version=CHECKPOINT_VERSION, default=None)
+        if saved is not None and saved.get("reviews") == reviews:
+            print(f"途中結果を復元しました（分類済み {len(saved['labels'])} 件）")
+            return saved
+        if saved is not None:
+            print("入力が変わったため、保存済みの途中結果は使いません。最初からやり直します")
+    except CheckpointError as e:
+        print(f"保存済みの途中結果は使えません（{e.code}）。最初からやり直します")
+    RUNTIME.CHECKPOINT_DELETE(CHECKPOINT_KEY)
+    return {"reviews": reviews, "labels": [], "summary": None}
+
+
+def save_state(state: dict) -> None:
+    RUNTIME.CHECKPOINT_SAVE(CHECKPOINT_KEY, state, ttl_seconds=86400, version=CHECKPOINT_VERSION)
+
+
+reviews = [line.strip() for line in FILE.READ("input/reviews.txt").splitlines() if line.strip() != ""]
+state = load_state(reviews)
+
+# 第1段階: 小さいモデルで1件ずつ分類し、1件ごとに保存する
+AI.USE_MODEL(MODEL_SMALL)
+for review in reviews[len(state["labels"]):]:
+    label = AI.CHOOSE("次のレビューの評価を分類してください:\n" + review, LABELS)
+    state["labels"].append(label)
+    save_state(state)
+print("分類に使ったモデル: " + AI.MODEL()["id"])
+
+# 第2段階: 主モデルへ切り替え、否定的なレビューだけを要約する
+if state["summary"] is None:
+    negatives = [review for review, label in zip(reviews, state["labels"]) if label == "否定的"]
+    if len(negatives) == 0:
+        state["summary"] = "否定的なレビューはありませんでした"
+    else:
+        AI.USE_MODEL(MODEL_MAIN)
+        try:
+            state["summary"] = AI.SUMMARIZE("\n".join(negatives), max_chars=200, instruction="不満の要点を短くまとめる")
+        except ModelError as e:
+            # 分類結果は1件ごとに保存済み。消さずに終了し、次回は要約からやり直す
+            print(f"要約できませんでした（{e.code}）。分類済みの途中結果（{len(state['labels'])} 件）は保存されています。もう一度実行すると、分類をやり直さずに要約から再開します")
+            RUNTIME.EXIT(5)
+        print("要約に使ったモデル: " + AI.LAST_SETTINGS()["model"])
+    save_state(state)
+
+counts = {}
+for label in LABELS:
+    counts[label] = state["labels"].count(label)
+
+DIR.CREATE("output")
+report = {"reviews": len(reviews), "counts": counts, "summary": state["summary"]}
+FILE.WRITE("output/report.json", json.dumps(report, ensure_ascii=False, indent=2))
+RUNTIME.CHECKPOINT_DELETE(CHECKPOINT_KEY)
+print("report saved")

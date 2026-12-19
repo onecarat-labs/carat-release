@@ -1,0 +1,35 @@
+{
+  "scenario": "SC01",
+  "status": "NOT_RUN",
+  "requires": ["approved workspace", "one registered local chat model declared in carat.toml"],
+  "command": "carat run samples/SC01_csv_summary",
+  "fixtures": {
+    "reports/2026-01.csv": "cp932, CRLF, header 日付,商品,数量,単価, 3 rows",
+    "reports/2026-02.csv": "cp932, CRLF, 3 rows, one quoted field containing a comma",
+    "reports/2026-03.csv": "cp932, CRLF, 3 rows"
+  },
+  "expect": {
+    "exit_code": 0,
+    "stdout_last_line": "summary saved",
+    "files": {
+      "output/aggregate.json": {
+        "json_equals": {
+          "by_month": {"2026-01": 3400, "2026-02": 6360, "2026-03": 3960},
+          "by_product": {"りんご": 4320, "みかん": 4900, "ギフト箱, 大": 4500},
+          "skipped": []
+        }
+      },
+      "output/summary.txt": {
+        "encoding": "utf-8",
+        "starts_with": "売上合計: 13,720円\n2026-01: 3,400円\n2026-02: 6,360円\n2026-03: 3,960円\n商品別: みかん 4,900円、ギフト箱, 大 4,500円、りんご 4,320円\n\n要約:\n",
+        "note": "The text after 要約: is model output: non-empty and at most 300 code points. Its wording is not asserted."
+      }
+    },
+    "network": "no non-loopback connection during the run"
+  },
+  "variants": [
+    {"name": "no_model", "setup": "declared model is not registered", "expect": {"exit_code": 3, "stdout_contains": "E_AI_MODEL_UNKNOWN", "files_present": ["output/aggregate.json"], "files_absent": ["output/summary.txt"]}},
+    {"name": "broken_csv", "setup": "add reports/2026-04.csv with an unterminated quote", "expect": {"exit_code": 0, "aggregate_skipped_files": ["reports/2026-04.csv"]}},
+    {"name": "no_fs_write", "setup": "user denies fs.write", "expect": {"exit_code": 100, "uncaught": "PermissionError", "files_absent": ["output/aggregate.json"]}}
+  ]
+}

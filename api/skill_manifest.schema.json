@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Carat Skill package manifest (skill.toml) v0.1 (development preview)",
+  "description": "skill.toml is parsed as TOML and validated as this JSON structure. A Skill is registered with `carat skill register`, which verifies the package hash, shows this manifest for approval and stores it in the Runtime state. Registration does not make an external EXE safe: it is trusted native code outside the Carat VM's control. This format does not claim compatibility with 'Agent Skills'.",
+  "type": "object",
+  "required": ["id", "version", "kind", "description", "input_schema", "output_schema", "capabilities", "side_effect", "idempotency", "cancel_mode", "timeout_seconds", "tested"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z0-9]+([._-][a-z0-9]+)*$", "minLength": 3, "maxLength": 100},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"},
+    "kind": {"enum": ["carat", "rust_builtin", "registered_exe"]},
+    "description": {"type": "string", "minLength": 1, "maxLength": 500, "description": "Shown to the user at approval and to the model in AI.USE. Untrusted for permission purposes."},
+    "input_schema": {"type": "object", "required": ["type"], "description": "JSON Schema subset (api/errors.json#json_schema_subset); root type object."},
+    "output_schema": {"type": "object", "required": ["type"], "description": "JSON Schema subset; the Skill's result is validated against it."},
+    "capabilities": {
+      "type": "array", "uniqueItems": true,
+      "items": {"enum": ["fs.read", "fs.write", "fs.delete", "ui.interact", "ai.local", "ai.cloud", "rag.read", "rag.write", "window.inspect", "window.control"]},
+      "description": "Capabilities a `carat` Skill's code uses; they must also be effective for the calling program. For `registered_exe` this is a declaration for the approval dialog only: the EXE runs with the user's OS rights."
+    },
+    "side_effect": {"enum": ["read_only", "local_change", "destructive", "external_send"], "description": "Single vocabulary used by SKILL.LIST/INFO and approval rules. destructive and external_send always need concrete-argument approval."},
+    "idempotency": {"enum": ["none", "id_only", "verified"], "description": "none: repeating may duplicate the effect. id_only: the execution id is passed to the Skill but duplicate suppression is not verified. verified: the Skill guarantees at-most-once per execution id."},
+    "cancel_mode": {"enum": ["none", "safe_stop", "compensate"]},
+    "timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 86400},
+    "tested": {"type": "boolean", "description": "The AUTHOR's own statement that the Skill was tested; nothing else. true alone never makes a Skill usable: normal use also needs the Runtime's own verification record and a person's use approval for exactly this package, both kept by the Runtime outside the package; a manifest cannot set either. False marks an untested Skill: usable only in Runtime development mode with a warning and per-use approval."},
+    "carat": {
+      "type": "object", "required": ["module", "function"], "additionalProperties": false,
+      "properties": {
+        "module": {"type": "string", "pattern": "^[^:*?\"<>|\\\\/][^:*?\"<>|]*\\.carat$", "not": {"pattern": "(^|[\\\\/])\\.\\.([\\\\/]|$)"}, "description": "Source file inside the Skill package."},
+        "function": {"type": "string", "minLength": 1, "maxLength": 100, "description": "Function `def name(params: dict) -> dict` in that module."}
+      }
+    },
+    "builtin": {
+      "type": "object", "required": ["name"], "additionalProperties": false,
+      "properties": {"name": {"type": "string", "pattern": "^[a-z0-9]+([._-][a-z0-9]+)*$", "description": "Name of a Skill compiled into the Runtime. The Runtime's own table is authoritative for its schemas and side_effect; a mismatch with this manifest refuses registration."}}
+    },
+    "exe": {
+      "type": "object", "required": ["path", "sha256", "args", "input", "output"], "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "minLength": 1, "maxLength": 260, "description": "Executable: a path inside the Skill package, or an absolute path fixed at registration."},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$", "description": "Hash of the executable file itself, re-checked before every launch."},
+        "args": {
+          "type": "array", "maxItems": 64,
+          "items": {"type": "string", "maxLength": 1000, "pattern": "^([^{}]*)(\\{[a-z_][a-z0-9_]*\\})?$"},
+          "description": "Fixed argument vector. Each element is a literal optionally ending with exactly one placeholder {name}: a top-level input property of type string/integer/number/boolean, or the reserved {execution_id}. A placeholder value always stays inside its own argv element; no shell is involved and no element can be added or split by input."
+        },
+        "input": {"enum": ["none", "stdin_json"], "description": "stdin_json: the validated params object is written to stdin as UTF-8 JSON."},
+        "output": {"enum": ["stdout_json"], "description": "Success: exit code 0 and one UTF-8 JSON value on stdout that satisfies output_schema. Failure report ('failed'): a non-zero exit code and a JSON object with a string member `error` (if it also has `execution_id`, that must be this execution). Everything else after the process was started is 'unknown': no or unparsable output, output over the size limit, output that violates output_schema, a non-zero exit code with JSON that is not a failure report."},
+        "status_probe_args": {"type": "array", "maxItems": 64, "items": {"type": "string", "maxLength": 1000, "pattern": "^([^{}]*)(\\{execution_id\\})?$"}, "description": "Optional side-effect-free invocation that prints {\"state\": \"success\"|\"failed\"|\"unknown\", \"result\": ...} for an execution id. Used only by SKILL.STATUS / `carat skill status`."}
+      }
+    },
+    "package_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$", "description": "Hash of the Skill package as distributed (ZIP). Computed and recorded by `carat skill register` for directory installs."},
+    "signature": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "object", "required": ["algorithm", "signer", "value"], "additionalProperties": false, "properties": {"algorithm": {"enum": ["ed25519"]}, "signer": {"type": "string", "maxLength": 200}, "value": {"type": "string", "maxLength": 200}}}
+      ],
+      "description": "Detached signature over package_sha256. Required only when the signature policy demands it."
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"kind": {"const": "carat"}}, "required": ["kind"]}, "then": {"required": ["carat"], "not": {"anyOf": [{"required": ["builtin"]}, {"required": ["exe"]}]}}},
+    {"if": {"properties": {"kind": {"const": "rust_builtin"}}, "required": ["kind"]}, "then": {"required": ["builtin"], "not": {"anyOf": [{"required": ["carat"]}, {"required": ["exe"]}]}}},
+    {"if": {"properties": {"kind": {"const": "registered_exe"}}, "required": ["kind"]}, "then": {"required": ["exe"], "not": {"anyOf": [{"required": ["carat"]}, {"required": ["builtin"]}]}}}
+  ]
+}

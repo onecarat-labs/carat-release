@@ -1,0 +1,17 @@
+[package]
+name = "carat-dist"
+description = "Development tool that puts a Carat distribution together (the Runtime distribution ZIP and the files of a first installation). Never part of a distribution and never started by carat.exe."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "carat-dist"
+path = "src/main.rs"
+
+[dependencies]
+carat-cli = { path = "../carat-cli" }
+carat-pkg = { workspace = true }
+serde_json = { workspace = true }

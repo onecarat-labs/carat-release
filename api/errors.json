@@ -1,0 +1,176 @@
+{
+  "status": "v0.1_development_preview",
+  "description": "Exception types, error-code format, diagnostics JSON shape, default limits and the supported JSON Schema subset for Carat v0.1. Development preview; it may change before the first stable release.",
+  "code_format": {
+    "pattern": "^E_[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$",
+    "rule": "Codes are stable English identifiers. Messages are provided in Japanese and English; programs and tests must match on `code`, never on message text. Warnings use the same shape with prefix W_."
+  },
+  "exceptions": {
+    "Exception": {"parent": null, "catchable": true, "attributes": ["code", "message"], "description": "Base of all catchable errors. `except Exception` catches every type below and nothing uncatchable."},
+    "TypeError": {"parent": "Exception", "description": "Operation or argument applied to a value of the wrong type, including bool/int mixing and API argument binding errors."},
+    "ValueError": {"parent": "Exception", "description": "Right type, unacceptable value (conversion failure, schema range/enum violation, decode/encode failure)."},
+    "KeyError": {"parent": "Exception", "description": "dict key not present."},
+    "IndexError": {"parent": "Exception", "description": "list/str index out of range."},
+    "NameError": {"parent": "Exception", "description": "Variable read before assignment at run time (names that can never be bound are rejected by `carat check`)."},
+    "AttributeError": {"parent": "Exception", "description": "Unknown method or attribute on a value at run time."},
+    "ZeroDivisionError": {"parent": "Exception", "description": "Division or modulo by zero."},
+    "OverflowError": {"parent": "Exception", "description": "int result outside signed 64-bit, or float conversion to int out of range."},
+    "RecursionError": {"parent": "Exception", "description": "Call depth exceeded the catchable recursion limit (below the uncatchable hard limit)."},
+    "AssertionError": {"parent": "Exception", "description": "`assert` condition was falsy."},
+    "ImportError": {"parent": "Exception", "description": "Module failed while executing its top level at first import (unknown/forbidden/circular imports are rejected before run by `carat check`)."},
+    "FileError": {"parent": "Exception", "description": "File-system failure not covered by a subtype."},
+    "FileNotFoundError": {"parent": "FileError", "description": "Path (or required parent) does not exist or has the wrong kind."},
+    "FileExistsError": {"parent": "FileError", "description": "Target exists and overwriting was not requested."},
+    "PermissionError": {"parent": "Exception", "attributes": ["code", "message", "job_index"], "description": "Capability not effective, approval denied, or protected target. Guarantees that the refused operation had no side effect. `job_index` is the job of AI.PARALLEL that caused the refusal when one job can be named, otherwise None."},
+    "TimeoutError": {"parent": "Exception", "attributes": ["code", "message", "job_index"], "description": "A single operation's own timeout expired. `job_index` is the job of AI.PARALLEL whose own time limit ended; None outside AI.PARALLEL and when the time limit of the whole call ended."},
+    "CancelledError": {"parent": "Exception", "description": "The user cancelled a dialog or an operation."},
+    "HeadlessError": {"parent": "Exception", "description": "Interaction or approval required but unavailable."},
+    "ModelError": {"parent": "Exception", "attributes": ["code", "message", "model", "job_index"], "description": "AI provider/model/output failure. `job_index` is None outside AI.PARALLEL."},
+    "SkillError": {"parent": "Exception", "attributes": ["code", "message", "skill_id", "execution_id", "state"], "description": "Skill could not be started or did not succeed. state is one of not_started | failed | cancelled | unknown. execution_id is None for not_started, except E_SKILL_OPERATION_EXISTS where it names the existing execution of the same operation. `unknown` must never be retried automatically."},
+    "CheckpointError": {"parent": "Exception", "proposed_new": true, "attributes": ["code", "message", "key", "saved_version"], "description": "Checkpoint missing, expired, corrupt or incompatible."},
+    "WindowError": {"parent": "Exception", "proposed_new": true, "attributes": ["code", "message"], "description": "Target window or control is gone or cannot perform the operation."}
+  },
+  "uncatchable": {
+    "E_LIMIT_FUEL": "Instruction fuel exhausted.",
+    "E_LIMIT_DEADLINE": "Global wall-clock deadline of the run exceeded.",
+    "E_LIMIT_MEMORY": "Estimated memory or single-value size limit exceeded.",
+    "E_LIMIT_DEPTH": "Hard call/nesting depth limit exceeded (above the catchable RecursionError threshold).",
+    "E_INTERNAL": "Runtime internal error; reported as a Runtime bug.",
+    "exit": "RUNTIME.EXIT is not an error but also cannot be caught; `finally` blocks run while unwinding.",
+    "rule": "Uncatchable stops bypass every `except`. `finally` blocks are not guaranteed to run. The Runtime itself still terminates managed child processes and persists Skill states."
+  },
+  "runtime_codes": {
+    "note": "Codes the Runtime raises for Skills, packages and windows. Codes of other areas are listed per API in catalog.json.",
+    "SkillError": {
+      "E_SKILL_NOT_AVAILABLE": "not_started: unknown, not in [skills].allow, not approved, hash mismatch, untested without development mode, or signer no longer trusted. The cases are indistinguishable to the program.",
+      "E_SKILL_PARAMS": "not_started: params violate input_schema, or an argv placeholder has no scalar value.",
+      "E_SKILL_OPERATION_EXISTS": "not_started: the operation named by operation_key already has an execution (execution_id names it).",
+      "E_SKILL_REGISTRY": "not_started: the Skill registry, an execution record or an operation record cannot be read or written.",
+      "E_SKILL_EXECUTION_NOT_FOUND": "SKILL.STATUS: no such execution for this program.",
+      "E_SKILL_FAILED": "failed.", "E_SKILL_CANCELLED": "cancelled.", "E_SKILL_UNKNOWN": "unknown: never retry automatically."
+    },
+    "PermissionError": {
+      "E_SKILL_ARGS_NOT_DISPLAYABLE": "The arguments of a destructive/external_send/untested Skill cannot be shown in full in the approval dialog (more than 30 values or a value over 280 characters).",
+      "E_SKILL_CAPABILITY_UNDECLARED": "A Carat Skill called an API whose capability its manifest does not declare.",
+      "E_SKILL_API_FORBIDDEN": "A Carat Skill called an API outside FILE/DIR/UI/WINDOW.",
+      "E_CONTROL_UNDECLARED": "The control or the action is not declared for the target.",
+      "E_CONTROL_PASSWORD": "Password controls are never read or written.",
+      "E_WINDOW_TARGET_UNDECLARED": "The target id is not declared in the manifest."
+    },
+    "WindowError": {
+      "E_WINDOW_GONE": "The window id was never issued, or the window/process identity changed.",
+      "E_CONTROL_NOT_FOUND": "No control matches the selector.",
+      "E_CONTROL_AMBIGUOUS": "More than one control matches the selector; nothing was read or changed.",
+      "E_CONTROL_DISABLED": "The control is disabled or read-only.", "E_CONTROL_UNSUPPORTED": "The control supports none of the allowed UIA patterns.",
+      "E_CONTROL_TEXT_TOO_LARGE": "The text exceeds the limit.", "E_INPUT_NOT_APPLIED": "The value read back differs from the value set.",
+      "E_WINDOW_UIA_FAILED": "A UI Automation call failed.", "E_WINDOW_UIA_UNAVAILABLE": "UI Automation is not available.", "E_WINDOW_INTERNAL": "Runtime-internal window error."
+    },
+    "ValueError": {"E_WINDOW_AMBIGUOUS": "WINDOW.FIND: more than one window matches."},
+    "manifest_load_exit_102": {
+      "E_WINDOW_TARGET_FORBIDDEN": "The declared target is on the exclusion list (shells, script hosts, credential UI, browsers unless a protected administrator policy allows them).",
+      "E_WINDOW_TARGET_INVALID": "The target declaration is malformed or duplicated.", "E_WINDOW_PUBLISHER_UNVERIFIED": "The declared publisher cannot be verified."
+    },
+    "cli_skill_register_exit_109": {
+      "E_SKILL_MANIFEST": "skill.toml violates the schema, or a Carat Skill uses an API it does not declare.", "E_SKILL_EXE_HASH": "The executable does not match exe.sha256.", "E_SKILL_UNTESTED": "tested = false and development mode is not enabled by a protected administrator policy."
+    },
+    "cli_package_verify_exit_109": {
+      "E_PKG_FORMAT": "Not a ZIP the Runtime reads (including ZIP64 and multi-disk).", "E_PKG_ENCRYPTED": "Encrypted entry.", "E_PKG_METHOD": "Compression other than stored/deflate.", "E_PKG_CRC": "CRC mismatch.",
+      "E_PKG_OVERLAP": "Entries share bytes of the archive.", "E_PKG_DUPLICATE": "Duplicate entry name.", "E_PKG_CASE_COLLISION": "Names differ only by case or normalization.",
+      "E_PKG_PATH": "Absolute path, drive, '..' or a backslash.", "E_PKG_NAME": "Name Windows cannot store faithfully.", "E_PKG_RESERVED_NAME": "Reserved device name.", "E_PKG_ADS": "Alternate data stream syntax.", "E_PKG_LINK": "Symbolic link or reparse point.",
+      "E_PKG_SIZE": "Entry count, depth, file size or total size over the limit.", "E_PKG_RATIO": "Compression ratio over the limit.", "E_PKG_READ": "The package cannot be read.", "E_PKG_MANIFEST": "Missing or invalid skill.toml / carat.toml / carat-package.json.", "E_PKG_KIND": "Not a Skill package.",
+      "E_PKG_HASH_MISSING": "A ZIP without the declared content hash.", "E_PKG_HASH_MISMATCH": "Content differs from the declared hash.",
+      "E_PKG_SIGNATURE_REQUIRED": "The administrator policy requires a signature.", "E_PKG_SIGNATURE_INVALID": "The signature does not verify.", "E_PKG_SIGNER_UNTRUSTED": "The signer is not in a protected administrator policy."
+    }
+  },
+  "exception_raise_rules": {
+    "user_raise": "`raise ValueError(\"message\")` — only the exception type names in `exceptions` may be raised, called with zero or one str argument. User-raised errors get code E_USER.",
+    "attributes": "e.code and e.message are str. str(e) is the message. Extra attributes listed per type are read-only and may be None."
+  },
+  "diagnostics": {
+    "description": "Shape of each item printed by `carat check --format json` and of run-time error reports with `carat run --format json`.",
+    "schema": {
+      "type": "object", "additionalProperties": false,
+      "required": ["severity", "code", "message_ja", "message_en", "file", "line", "column", "end_line", "end_column"],
+      "properties": {
+        "severity": {"type": "string", "enum": ["error", "warning"]},
+        "code": {"type": "string"},
+        "message_ja": {"type": "string"},
+        "message_en": {"type": "string"},
+        "file": {"type": "string", "description": "Path as given on the command line, '/' separators."},
+        "line": {"type": "integer", "minimum": 1},
+        "column": {"type": "integer", "minimum": 1, "description": "1-based, counted in Unicode code points."},
+        "end_line": {"type": "integer", "minimum": 1},
+        "end_column": {"type": "integer", "minimum": 1},
+        "hint_ja": {"type": "string"},
+        "hint_en": {"type": "string"},
+        "example": {"type": "string", "description": "Suggested replacement Carat code, when one exists."}
+      }
+    },
+    "envelope": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tool", "command", "language_version", "ok", "diagnostics"],
+      "properties": {
+        "tool": {"const": "carat"},
+        "command": {"type": "string"},
+        "language_version": {"const": "0.1"},
+        "ok": {"type": "boolean", "description": "true when there is no diagnostic of severity error."},
+        "stage": {"type": "string", "description": "Which checks this build actually performed. Present while the tool is incomplete so that a clean result is never mistaken for a full static check."},
+        "diagnostics": {"type": "array"}
+      }
+    }
+  },
+  "static_codes": {
+    "E_SYNTAX": "Not parseable as Carat.",
+    "E_INDENT_TAB": "Tab used for indentation.",
+    "E_INDENT_FULLWIDTH": "Full-width space used for indentation.",
+    "E_INDENT": "Inconsistent indentation.",
+    "E_FULLWIDTH_SYMBOL": "Full-width punctuation/quote where an ASCII one is required.",
+    "E_UNSUPPORTED_SYNTAX": "Valid Python that Carat v0.1 does not support (class, lambda, with, tuple, ...); includes a replacement example.",
+    "E_UNSUPPORTED_LITERAL": "Octal/binary/complex/bytes literal or unsupported f-string format.",
+    "E_IDENT_NFKC_COLLISION": "Two identifiers are equal after NFKC normalization.",
+    "E_FORBIDDEN_NAME": "eval, exec, compile, __import__, open, input, getattr, setattr, globals, locals and similar names are not available.",
+    "E_RESERVED_NAMESPACE": "A reserved namespace was assigned, aliased, imported, passed or used as a value.",
+    "E_UNKNOWN_API": "NAMESPACE.NAME is not in the API catalog (deferred APIs are reported with their deferred status).",
+    "E_ARG_BINDING": "Wrong positional count, unknown keyword, missing required or duplicate argument.",
+    "E_ARG_TYPE": "Literal argument or annotated value of the wrong type.",
+    "E_ARG_VALUE": "Literal argument outside enum/range/pattern.",
+    "E_IMPORT_UNKNOWN": "Module is neither a Carat pure standard module nor resolvable in the workspace.",
+    "E_IMPORT_FORBIDDEN": "Python standard/third-party module (os, sys, subprocess, ctypes, typing, ...).",
+    "E_IMPORT_CYCLE": "Circular import.",
+    "E_NAME_UNDEFINED": "Name is never bound in any reachable scope.",
+    "E_TYPE_MISMATCH": "Annotation and value/use are evidently incompatible.",
+    "E_FUNCTION_VALUE": "A function was used as a value (assigned, passed, returned, stored).",
+    "E_GLOBAL_REQUIRED": "Assignment to a module variable inside a function without `global`.",
+    "E_CONST_OVERFLOW": "Constant expression exceeds signed 64-bit.",
+    "E_CAPABILITY_UNDECLARED": "The program uses an API whose capability is not requested in carat.toml.",
+    "E_MANIFEST": "carat.toml violates api/manifest.schema.json.",
+    "W_TYPE_UNKNOWN": "A type could not be inferred; checked at run time only.",
+    "W_UNUSED_CAPABILITY": "A requested capability is not used by any reachable API call."
+  },
+  "default_limits": {
+    "note": "Default values; the effective value is the strictest of admin ceiling, user setting, manifest [limits] and CLI flags.",
+    "fuel_instructions": 2000000000,
+    "wall_clock_seconds": 3600,
+    "interaction_wait_seconds": 1800,
+    "recursion_depth_catchable": 1000,
+    "recursion_depth_hard": 2000,
+    "nesting_depth_values": 200,
+    "max_str_code_points": 67108864,
+    "max_list_items": 10000000,
+    "max_dict_items": 10000000,
+    "max_total_memory_bytes": 2147483648,
+    "file_read_bytes": 67108864,
+    "list_entries": 10000
+  },
+  "json_schema_subset": {
+    "applies_to": ["AI.EXTRACT schema", "Skill input_schema / output_schema"],
+    "supported_keywords": ["type", "properties", "required", "additionalProperties", "items", "minItems", "maxItems", "uniqueItems", "enum", "const", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "pattern", "description", "title", "default", "$defs", "$ref"],
+    "rules": [
+      "`type` is one of object, array, string, integer, number, boolean, null, or an array of these.",
+      "`$ref` must start with '#/$defs/'. Any other reference, `$id`, `$anchor`, `$dynamicRef` or `$schema` pointing elsewhere is rejected with E_SCHEMA_UNSUPPORTED. The validator is built without any remote retrieval capability.",
+      "`pattern` uses the same non-backtracking regular expression dialect as the `re` module.",
+      "Unknown keywords are rejected, not ignored (oneOf/anyOf/allOf/not/if/format/patternProperties are not supported in v0.1).",
+      "Maximum nesting depth 16, maximum serialized schema size 64 KiB."
+    ]
+  }
+}

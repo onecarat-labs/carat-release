@@ -1,0 +1,12 @@
+[package]
+name = "carat-analyze"
+description = "Carat static analyzer: import resolution, names, function values, evident type errors."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+carat-core = { workspace = true }
+serde_json = { workspace = true }

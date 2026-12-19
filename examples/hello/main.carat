@@ -1,0 +1,14 @@
+# 最小の例: ファイルを読み、行数を数えて、結果を書く。モデルは使わない。
+def count_lines(text: str) -> int:
+    return len(text.splitlines())
+
+
+try:
+    text = FILE.READ("input/memo.txt")
+except FileNotFoundError as e:
+    print(f"入力ファイルがありません: {e.code}")
+    RUNTIME.EXIT(2)
+
+DIR.CREATE("output", exist_ok=True)
+FILE.WRITE("output/result.txt", f"{count_lines(text)}行\n", overwrite=True)
+print("完了")

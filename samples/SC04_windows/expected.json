@@ -1,0 +1,30 @@
+{
+  "scenario": "SC04",
+  "status": "NOT_RUN",
+  "requires": [
+    "approved workspace",
+    "the developer-owned test application (expected at samples/SC04_windows/testapp/CaratTestApp.exe; not part of this sample folder), running, window title containing 'Carat Test App'",
+    "test app behaviour: pressing submitButton sets resultText to 'こんにちは、<nameInput の値>さん'; it also has a password box 'secretInput' and a button 'deleteAllButton' that are NOT declared in carat.toml"
+  ],
+  "command": "carat run samples/SC04_windows",
+  "fixtures": {"input/names.txt": "UTF-8, 3 names and one blank line"},
+  "expect": {
+    "exit_code": 0,
+    "stdout": [
+      {"starts_with": "対象ウィンドウ: "},
+      {"equals": "山田 -> こんにちは、山田さん"},
+      {"equals": "鈴木 一郎 -> こんにちは、鈴木 一郎さん"},
+      {"equals": "O'Brien -> こんにちは、O'Brienさん"},
+      {"equals": "result saved"}
+    ],
+    "files": {"output/result.csv": {"text_equals": "入力,表示\n山田,こんにちは、山田さん\n鈴木 一郎,こんにちは、鈴木 一郎さん\nO'Brien,こんにちは、O'Brienさん\n"}},
+    "ui": "One toast notification titled SC04. No mouse movement and no keystrokes are synthesized (verified by an input-event recorder in the test harness)."
+  },
+  "variants": [
+    {"name": "app_not_running", "expect": {"exit_code": 2, "ui": "UI.MESSAGE dialog shown after about 10 seconds"}},
+    {"name": "undeclared_control", "setup": "program calls WINDOW.CLICK(window_id, 'deleteAllButton')", "expect": {"uncaught": "PermissionError", "exit_code": 100, "app_state": "unchanged"}},
+    {"name": "password_field", "setup": "declare secretInput in carat.toml and call WINDOW.READ on it", "expect": {"uncaught": "PermissionError", "exit_code": 100}},
+    {"name": "shell_target", "setup": "carat.toml declares exe = 'C:\\\\Windows\\\\System32\\\\cmd.exe'", "expect": {"exit_code": 102, "note": "manifest refused at load"}},
+    {"name": "app_closed_midway", "setup": "close the test app after the first name", "expect": {"stdout_contains": "操作を中断しました（E_WINDOW_GONE）", "exit_code": 0}}
+  ]
+}

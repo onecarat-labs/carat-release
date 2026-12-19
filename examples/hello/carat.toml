@@ -1,0 +1,10 @@
+[program]
+id = "example.hello-file"
+version = "0.1.0"
+language = "0.1"
+entry = "main.carat"
+publisher = "Carat examples"
+description = "input/memo.txt の行数を数えて output/result.txt に書く"
+
+[capabilities]
+requested = ["fs.read", "fs.write"]
